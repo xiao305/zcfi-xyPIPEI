@@ -185,16 +185,25 @@ console.log('== 4. 版本一致性 ==');
 const versionFiles = ['README.md', 'CHANGELOG.md', 'docs/ARCHITECTURE.md', 'docs/RELEASE-CHECKLIST.md'];
 for (const rel of versionFiles) {
     if (!exists(rel)) { bad(`${rel} 不存在`); continue; }
-    check(/2\.4\.1/.test(read(rel)), `${rel} 未提及 v2.4.1`);
+    check(/2\.4\.2/.test(read(rel)), `${rel} 未提及 v2.4.2`);
 }
 check(/2\.4\.0/.test(read('js/core.js')), 'core 未标记 2.4.0');
 {
     const cspMeta = (read('admin.html').match(/Content-Security-Policy" content="([^"]*)"/) || [null, ''])[1];
     check(!/unsafe-eval/.test(cspMeta), 'admin CSP 不应放开 unsafe-eval');
 }
-check(/R5 · v2\.4\.1/.test(read('admin.html')), 'admin 未标记 R5 · v2.4.1');
-check(/R3 · v2\.4\.1/.test(read('scan.html')), 'scan 未标记 R3 · v2.4.1');
-check(/\[2\.4\.1\]/.test(read('CHANGELOG.md')), 'CHANGELOG 缺少 [2.4.1] 条目');
+check(/R5 · v2\.4\.2/.test(read('admin.html')), 'admin 未标记 R5 · v2.4.2');
+check(/id="compliance-overlay"/.test(read('admin.html')), 'admin 缺少合规免责弹窗');
+check(/zcfi_compliance_consent_v1/.test(read('admin.html')), 'admin 缺少合规同意持久化');
+check(/navigator\.language/.test(read('admin.html')), 'admin 合规弹窗缺少浏览器语言检测');
+check(/zh-Hant/.test(read('admin.html')), 'admin 合规弹窗缺少繁体文案');
+check(/flex-wrap:\s*wrap/.test(read('admin.html')), 'admin 打印预览缺少多行多列（flex-wrap）');
+check(/\.label-preview-wrap\s*\{[^}]*flex:\s*0 0 auto/.test(read('admin.html')), 'admin 打印预览卡片未禁止收缩');
+check(/\.brand-logo\s*\{[^}]*font-family:[^}]*!important/.test(read('admin.html')), 'admin 品牌 logo 未冻结 font-family');
+check(/\.brand-logo\s*\{[^}]*font-family:[^}]*!important/.test(read('scan.html')), 'scan 品牌 logo 未冻结 font-family');
+check(/\.brand-logo\s*\{[^}]*font-family:[^}]*!important/.test(read('index.html')), 'index 品牌 logo 未冻结 font-family');
+check(/R3 · v2\.4\.2/.test(read('scan.html')), 'scan 未标记 R3 · v2.4.2');
+check(/\[2\.4\.2\]/.test(read('CHANGELOG.md')), 'CHANGELOG 缺少 [2.4.2] 条目');
 
 console.log('== 5. 文件结构与存在性 ==');
 check(!exists('CLodopFuncs.js'), 'CLodopFuncs.js 仍被提交（应删除，运行时加载）');

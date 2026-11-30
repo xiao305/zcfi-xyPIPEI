@@ -819,16 +819,19 @@
         }
         #inner-preview-container {
             width: 100%;
-            max-height: 360px;
-            overflow-y: auto;
+            max-height: min(60vh, 560px);
+            overflow: auto;
             border: 1px solid var(--color-gray-200);
             border-radius: 12px;
             background: var(--color-gray-50);
             padding: 16px;
+            /* v2.4.2：多行多列预览，避免 20 条时被 flex 压扁成一条线 */
             display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 16px;
+            flex-direction: row;
+            flex-wrap: wrap;
+            align-items: flex-start;
+            justify-content: center;
+            gap: 14px;
             margin-top: 8px;
         }
         /* 页面内预览：纸张/元素用 mm 绝对定位渲染，再整体 scale；与打印同源 */
@@ -839,6 +842,7 @@
             border: 1px solid var(--color-gray-300);
             border-radius: 8px;
             box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+            flex: 0 0 auto; /* v2.4.2：预览卡不收缩 */
         }
         .template-card .label-preview-wrap {
             border-color: var(--color-gray-200);
@@ -1462,6 +1466,62 @@
 
         /* ===== 通用二次确认弹窗 ===== */
         #confirm-overlay { z-index: 1350; }
+
+        /* ===== v2.4.2 合规使用须知（登录校验后、进入后台前必须同意） ===== */
+        #compliance-overlay {
+            z-index: 12000;
+        }
+        .compliance-modal {
+            max-width: 680px;
+            text-align: left;
+        }
+        .compliance-modal h3 {
+            font-size: 20px;
+            font-weight: 700;
+            margin-bottom: 6px;
+        }
+        .compliance-lead {
+            font-size: 14px;
+            color: #475569;
+            margin-bottom: 14px;
+        }
+        .compliance-body {
+            max-height: 52vh;
+            overflow-y: auto;
+            padding-right: 6px;
+            font-size: 13px;
+            line-height: 1.75;
+            color: #334155;
+        }
+        .compliance-section {
+            margin-bottom: 12px;
+        }
+        .compliance-section h4 {
+            font-size: 13px;
+            font-weight: 700;
+            color: #1f2937;
+            margin: 0 0 4px 0;
+        }
+        .compliance-section p {
+            margin: 0;
+        }
+        .compliance-footer {
+            font-size: 12px;
+            color: #64748b;
+            margin-top: 12px;
+            padding-top: 10px;
+            border-top: 1px dashed #e2e8f0;
+        }
+        .compliance-actions {
+            display: flex;
+            gap: 12px;
+            justify-content: flex-end;
+            flex-wrap: wrap;
+            margin-top: 18px;
+        }
+        .compliance-actions .btn {
+            min-width: 132px;
+        }
         #confirm-overlay .modal { max-width: 580px; }
         #confirm-message {
             font-size: 13px;
@@ -1748,13 +1808,17 @@
             justify-content: center;
             gap: 12px;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", sans-serif !important;
-            -webkit-text-size-adjust: 100% !important;
-            text-size-adjust: 100% !important;
+            -webkit-text-size-adjust: none !important;
+            text-size-adjust: none !important;
+            font-synthesis: none;
             font-size: 16px !important;
             line-height: 20px !important;
             white-space: nowrap;
         }
         .brand-logo {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", sans-serif !important;
+            font-style: normal !important;
+            font-variant: normal !important;
             font-size: 16px !important;
             line-height: 20px !important;
             font-weight: 700 !important;
@@ -1767,13 +1831,29 @@
             color: #4a6fa5 !important;
             text-decoration: none !important;
         }
-        .brand-logo span { color: #4fc3a1 !important; }
+        .brand-logo span {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", sans-serif !important;
+            font-style: normal !important;
+            font-variant: normal !important;
+            font-weight: 700 !important;
+            font-size: 16px !important;
+            line-height: 20px !important;
+            letter-spacing: 0.2px !important;
+            color: #4fc3a1 !important;
+        }
         .brand-logo:focus-visible {
             outline: 2px solid #4fc3a1;
             outline-offset: 2px;
             border-radius: 2px;
         }
         .brand-bar {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", sans-serif !important;
+            font-style: normal !important;
+            font-variant: normal !important;
+            font-weight: 400 !important;
+            font-size: 16px !important;
+            line-height: 20px !important;
+            letter-spacing: normal !important;
             width: 1px;
             height: 1.6em;
             flex: 0 0 1px;
@@ -1781,6 +1861,9 @@
             opacity: 0.25;
         }
         .brand-txt {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", sans-serif !important;
+            font-style: normal !important;
+            font-variant: normal !important;
             font-size: 13px !important;
             line-height: 20px !important;
             font-weight: 500 !important;
@@ -1918,6 +2001,20 @@
             <a class="brand-logo" href="https://zcfi.cn/" target="_blank" rel="noopener noreferrer">zcfi<span>.</span>cn</a>
             <span class="brand-bar" aria-hidden="true"></span>
             <span class="brand-txt">出品</span>
+        </div>
+    </div>
+</div>
+
+<!-- 合规使用须知（登录校验成功后、进入后台前必须同意） -->
+<div class="modal-overlay" id="compliance-overlay" role="dialog" aria-modal="true" aria-labelledby="compliance-title" aria-describedby="compliance-lead">
+    <div class="modal compliance-modal" role="document">
+        <h3 id="compliance-title"></h3>
+        <p class="compliance-lead" id="compliance-lead"></p>
+        <div class="compliance-body" id="compliance-body"></div>
+        <p class="compliance-footer" id="compliance-footer"></p>
+        <div class="compliance-actions">
+            <button type="button" class="btn btn-secondary" id="compliance-decline"></button>
+            <button type="button" class="btn btn-primary" id="compliance-accept"></button>
         </div>
     </div>
 </div>
@@ -4792,6 +4889,175 @@ function refreshFromRemote() {
         });
 }
 
+// ---------- v2.4.2 合规使用须知（登录校验成功后、进入后台前必须同意） ----------
+var COMPLIANCE_CONSENT_KEY = 'zcfi_compliance_consent_v1';
+var COMPLIANCE_CONSENT_VERSION = 1;
+var compliancePromise = null;
+var complianceResolve = null;
+var complianceCurrentLang = 'zh-CN';
+var complianceOverlayEl = $('compliance-overlay');
+var complianceTitleEl = $('compliance-title');
+var complianceLeadEl = $('compliance-lead');
+var complianceBodyEl = $('compliance-body');
+var complianceFooterEl = $('compliance-footer');
+var complianceAcceptEl = $('compliance-accept');
+var complianceDeclineEl = $('compliance-decline');
+
+var COMPLIANCE_COPY = {
+    'zh-CN': {
+        title: '使用须知与免责声明',
+        lead: '开始使用前，请阅读并同意以下内容',
+        sections: [
+            { h: '一、合规使用', p: '使用本工具即表示你同意遵守你所在国家/地区以及中华人民共和国（中国大陆）的法律法规、平台规则与公序良俗；不得将本工具用于任何违法、侵权、欺诈或其他不当用途。因使用本工具产生的一切责任由使用者自行承担。' },
+            { h: '二、数据与 Gist 风险', p: '本页面的全部商品数据保存在你自己的 GitHub Gist 中，本页面不会向作者服务器发送或转存任何数据。请注意：任何获得完整 Gist ID 的人都可以访问并查看该 Gist 内容（Secret Gist 并不等于私有）。建议使用专用 GitHub 账号作为 Gist 的存放对象，并谨慎放置重要或敏感信息；因分享、泄露或权限配置不当造成的后果由使用者自行承担，作者不承担责任。' },
+            { h: '三、免责声明', p: '本工具按“现状”提供，不附带任何明示或默示的担保。对于因使用或无法使用本工具而造成的任何直接或间接损失，作者不承担责任。' },
+            { h: '四、语言说明', p: '当前界面仅支持中文，后续可能增加其他语言；本弹窗会根据浏览器语言显示。' }
+        ],
+        footer: '点击同意即表示你已阅读并同意以上全部内容。',
+        accept: '同意并进入',
+        decline: '不同意并退出',
+        acceptedToast: '已同意使用须知，正在进入后台',
+        declinedToast: '已退出：不同意使用须知无法进入后台',
+        connectedToast: '已连接，数据加载成功'
+    },
+    'zh-Hant': {
+        title: '使用須知與免責聲明',
+        lead: '開始使用前，請閱讀並同意以下內容',
+        sections: [
+            { h: '一、合規使用', p: '使用本工具即表示你同意遵守你所在國家/地區以及中華人民共和國（中國大陸）的法律法規、平台規則與公序良俗；不得將本工具用於任何違法、侵權、欺詐或其他不當用途。因使用本工具產生的一切責任由使用者自行承擔。' },
+            { h: '二、數據與 Gist 風險', p: '本頁面的全部商品數據保存在你自己的 GitHub Gist 中，本頁面不會向作者伺服器發送或轉存任何數據。請注意：任何獲得完整 Gist ID 的人都可以訪問並查看該 Gist 內容（Secret Gist 並不等於私有）。建議使用專用 GitHub 帳號作為 Gist 的存放對象，並謹慎放置重要或敏感資訊；因分享、洩露或權限配置不當造成的後果由使用者自行承擔，作者不承擔責任。' },
+            { h: '三、免責聲明', p: '本工具按「現狀」提供，不附帶任何明示或默示的擔保。對於因使用或無法使用本工具而造成的任何直接或間接損失，作者不承擔責任。' },
+            { h: '四、語言說明', p: '當前介面僅支援中文，後續可能增加其他語言；本彈窗會根據瀏覽器語言顯示。' }
+        ],
+        footer: '點擊同意即表示你已閱讀並同意以上全部內容。',
+        accept: '同意並進入',
+        decline: '不同意並退出',
+        acceptedToast: '已同意使用須知，正在進入後台',
+        declinedToast: '已退出：不同意使用須知無法進入後台',
+        connectedToast: '已連接，數據載入成功'
+    },
+    en: {
+        title: 'Before You Start',
+        lead: 'Please read and agree to the following before using this tool.',
+        sections: [
+            { h: '1. Lawful Use', p: 'By using this tool you agree to comply with the laws, regulations and platform rules of your country/region and of the People\'s Republic of China (mainland China), and with public order and good customs. You must not use this tool for any illegal, infringing, fraudulent or otherwise improper purpose. You are solely responsible for any consequences of your use.' },
+            { h: '2. Data and Gist Risks', p: 'All product data on this page is stored in your own GitHub Gist. This page does not send or copy any data to the author\'s servers. Please note: anyone who obtains the full Gist ID can access and read the contents of that Gist (a Secret Gist is NOT private). We recommend using a dedicated GitHub account as the Gist owner and avoiding important or sensitive information. You are responsible for any consequences caused by sharing, leaks or improper permission settings; the author assumes no liability.' },
+            { h: '3. Disclaimer', p: 'This tool is provided "as is" without any express or implied warranty. The author is not liable for any direct or indirect loss arising from the use of, or inability to use, this tool.' },
+            { h: '4. Language Notice', p: 'The current interface supports Chinese only; other languages may be added later. This dialog is displayed according to your browser language.' }
+        ],
+        footer: 'By clicking Agree, you confirm that you have read and agree to all of the above.',
+        accept: 'I Agree and Continue',
+        decline: 'Decline and Exit',
+        acceptedToast: 'Consent recorded. Entering the admin panel.',
+        declinedToast: 'Exited: consent is required to enter the admin panel.',
+        connectedToast: 'Connected. Data loaded.'
+    }
+};
+
+function detectComplianceLang() {
+    var tag = String(navigator.language || (navigator.languages && navigator.languages[0]) || 'en').toLowerCase();
+    if (/^zh-(tw|hk|mo)\b/.test(tag) || /hant/.test(tag)) return 'zh-Hant';
+    if (/^zh\b/.test(tag)) return 'zh-CN';
+    if (/^en\b/.test(tag)) return 'en';
+    return 'en';
+}
+function readComplianceConsent() {
+    try {
+        var raw = localStorage.getItem(COMPLIANCE_CONSENT_KEY);
+        if (!raw) return null;
+        var data = JSON.parse(raw);
+        if (data && Number(data.version) === COMPLIANCE_CONSENT_VERSION) return data;
+    } catch (e) { /* ignore */ }
+    return null;
+}
+function hasComplianceConsent() { return !!readComplianceConsent(); }
+function writeComplianceConsent(lang) {
+    try {
+        localStorage.setItem(COMPLIANCE_CONSENT_KEY, JSON.stringify({
+            version: COMPLIANCE_CONSENT_VERSION,
+            lang: lang || detectComplianceLang(),
+            acceptedAt: Date.now()
+        }));
+    } catch (e) { /* localStorage 不可用时仅本次放行 */ }
+}
+function renderComplianceCopy(lang) {
+    var copy = COMPLIANCE_COPY[lang] || COMPLIANCE_COPY['zh-CN'];
+    complianceCurrentLang = lang;
+    setText(complianceTitleEl, copy.title);
+    setText(complianceLeadEl, copy.lead);
+    setText(complianceFooterEl, copy.footer);
+    setText(complianceAcceptEl, copy.accept);
+    setText(complianceDeclineEl, copy.decline);
+    if (complianceBodyEl) {
+        complianceBodyEl.innerHTML = '';
+        copy.sections.forEach(function (section) {
+            var box = document.createElement('div');
+            box.className = 'compliance-section';
+            var h = document.createElement('h4');
+            h.textContent = section.h;
+            var p = document.createElement('p');
+            p.textContent = section.p;
+            box.appendChild(h);
+            box.appendChild(p);
+            complianceBodyEl.appendChild(box);
+        });
+    }
+}
+function showComplianceModal() {
+    if (compliancePromise) return compliancePromise;
+    var lang = detectComplianceLang();
+    renderComplianceCopy(lang);
+    appContainer.style.display = 'none';
+    compliancePromise = new Promise(function (resolve) {
+        complianceResolve = resolve;
+    });
+    openOverlay(complianceOverlayEl);
+    setTimeout(function () {
+        if (complianceAcceptEl && complianceOverlayEl.classList.contains('active')) {
+            try { complianceAcceptEl.focus(); } catch (e) { /* ignore */ }
+        }
+    }, 60);
+    return compliancePromise;
+}
+function finishCompliance(accepted) {
+    if (!compliancePromise) return;
+    var resolve = complianceResolve;
+    compliancePromise = null;
+    complianceResolve = null;
+    closeOverlay(complianceOverlayEl);
+    if (resolve) resolve(!!accepted);
+}
+/** 登录校验成功后的入口：未同意 → 弹合规说明并保持 app 隐藏；已同意 → 直接进入 */
+function ensureComplianceForEntry() {
+    if (hasComplianceConsent()) {
+        appContainer.style.display = 'block';
+        return Promise.resolve(true);
+    }
+    appContainer.style.display = 'none';
+    return showComplianceModal().then(function (accepted) {
+        if (!accepted) return false;
+        appContainer.style.display = 'block';
+        return true;
+    });
+}
+if (complianceAcceptEl) {
+    complianceAcceptEl.addEventListener('click', function () {
+        var copy = COMPLIANCE_COPY[complianceCurrentLang] || COMPLIANCE_COPY['zh-CN'];
+        writeComplianceConsent(complianceCurrentLang);
+        finishCompliance(true);
+        toast(copy.acceptedToast || '已同意使用须知，正在进入后台', 'success');
+    });
+}
+if (complianceDeclineEl) {
+    complianceDeclineEl.addEventListener('click', function () {
+        var copy = COMPLIANCE_COPY[complianceCurrentLang] || COMPLIANCE_COPY['zh-CN'];
+        finishCompliance(false);
+        logout();
+        toast(copy.declinedToast || '已退出：不同意使用须知无法进入后台', { type: 'warn', duration: 8000 });
+    });
+}
+// 合规弹窗打开时：Esc 不关闭、Tab 限制在弹窗内（在全局快捷键 handler 里优先拦截）
+
 function performLogin(options) {
     options = options || {};
     if (loginBusy) return Promise.resolve(false);  // L-13：登录并发保护
@@ -4814,11 +5080,17 @@ function performLogin(options) {
             currentFilename = filename;
             saveCredentials(token, gistId, filename, !!(loginRemember && loginRemember.checked));
             closeOverlay(loginOverlay);
-            appContainer.style.display = 'block';
             loginToken.value = ''; // L-4/M-4：登录成功后不在页面保留 Token
             applyLoaded(result);
-            if (!options.silent) toast('已连接，数据加载成功', 'success');
-            return true;
+            // v2.4.2：校验 token/gist 成功后先过合规同意，未同意时 app 保持隐藏
+            return ensureComplianceForEntry().then(function (accepted) {
+                if (!accepted) return false;
+                if (!options.silent) {
+                    var copy = COMPLIANCE_COPY[complianceCurrentLang] || COMPLIANCE_COPY['zh-CN'];
+                    toast(copy.connectedToast || '已连接，数据加载成功', 'success');
+                }
+                return true;
+            });
         })
         .catch(function (err) {
             loginError.textContent = '登录失败：' + Z.friendlyError(err);
@@ -4871,6 +5143,7 @@ function logout() {
     pendingImport = null;
     revisionState = null;
     hideLoadError();
+    if (complianceOverlayEl && complianceOverlayEl.classList.contains('active')) finishCompliance(false);
     closeDataModal();
     if (confirmState) finishConfirm(false);
     closeDataMenu();
@@ -7072,6 +7345,29 @@ confirmRequireInput.addEventListener('keydown', function (event) {
 // 快捷键 / Esc 关闭 / Enter 保存 / 焦点陷阱
 document.addEventListener('keydown', function (event) {
     var key = event.key;
+    // v2.4.2：合规弹窗打开时 Esc 不关闭，Tab 限制在弹窗按钮内
+    if (complianceOverlayEl && complianceOverlayEl.classList.contains('active')) {
+        if (key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            return;
+        }
+        if (key === 'Tab') {
+            var focusables = [complianceDeclineEl, complianceAcceptEl].filter(Boolean);
+            var currentIdx = focusables.indexOf(document.activeElement);
+            if (event.shiftKey) {
+                if (currentIdx <= 0) {
+                    event.preventDefault();
+                    if (focusables.length) focusables[focusables.length - 1].focus();
+                }
+            } else if (currentIdx === focusables.length - 1 || currentIdx === -1) {
+                event.preventDefault();
+                if (focusables.length) focusables[0].focus();
+            }
+            return;
+        }
+        return;
+    }
     var mod = event.ctrlKey || event.metaKey;
     if (mod && !event.shiftKey && (key === 's' || key === 'S')) {
         event.preventDefault();
@@ -8862,8 +9158,8 @@ window.openBatchStatus = openBatchStatus;
         loadViewState();
         if (searchInput) searchInput.value = viewState.search || '';
         if (nodeSortSelect) nodeSortSelect.value = viewState.nodeSort || 'code-asc';
-        // 版本号统一为 R5 · v2.4.1
-        setText(appVersionEl, 'R5 · v2.4.1 · 构建 ' + BUILD_DATE + ' · 数据仅保存在本机与你的 Gist');
+        // 版本号统一为 R5 · v2.4.2
+        setText(appVersionEl, 'R5 · v2.4.2 · 构建 ' + BUILD_DATE + ' · 数据仅保存在本机与你的 Gist');
         // v2.3.4：启动时做一次模板几何自检（所有打印项必须在纸张 2mm 安全区内）
         try {
             var geometryIssues = validateAllTemplatesGeometry();
@@ -8906,7 +9202,7 @@ window.openBatchStatus = openBatchStatus;
         }, 4000);
     })();
 
-    console.log('管理后台已加载（ZCFI R5 · v2.4.1：合单视图 + 展开/收起动画 + 长按/框选保护）');
+    console.log('管理后台已加载（ZCFI R5 · v2.4.2：内置预览多列修复 + 品牌字体冻结 + 合规同意弹窗 i18n）');
 </script>
 </body>
 </html>

@@ -3,6 +3,29 @@
 本项目的页面/数据层均随 GitHub Pages 发布，版本按「核心（js/core.js）+ 功能轮次」记录。
 日期格式：`YYYY-MM-DD`。
 
+## [2.4.2] - 2026-11-30
+
+打印预览多列修复、品牌字体冻结、登录合规免责声明。页面版本 **R5 · v2.4.2** / **R3 · v2.4.2**（core v2.4.0 不变）。
+
+### 修复
+
+- **打印内置预览被压扁**：`#inner-preview-container` 由纵向 flex 改为 **横向 flex-wrap 多行多列**（`flex:0 0 auto` 不收缩），最多 20 条预览各按纸张尺寸完整显示（50×30mm → 240×144px @4.8px/mm），一行 2-3 张、窄屏自动换行、区域可滚动；模板卡片缩略图不受影响。
+
+### 优化
+
+- **zcfi.cn 出品 logo 字体冻结**（三页）：`.brand-logo` / `.brand-logo span` / `.brand-txt` / `.brand-bar` 全部显式字体栈 + `font-style/font-variant/font-weight/line-height/letter-spacing !important`；`.brand-line` 增加 `text-size-adjust:none !important` 与 `font-synthesis:none`；手机系统主题字体不再覆盖（注入 `*{font-family:ThemeSerif !important}` 实测仍为原字体/字号）。
+
+### 新增
+
+- **登录合规免责弹窗**：`performLogin` 校验 token/gist 成功后先弹 `#compliance-overlay`（z-index 12000，遮罩/Esc 不关闭，Tab 限制在按钮内），必须点「同意并进入」才显示后台；「不同意并退出」调用 `logout()` 清凭据回登录页。
+- 内容四段：合规使用（所在地与中国大陆法律法规、禁止违法用途、责任自担）、数据与 Gist 风险（数据只在用户自己 Gist；任何拿到完整 Gist ID 的人都能查看，Secret Gist 不等于私有；建议专用账号、勿放敏感信息、作者不担责）、免责声明（按“现状”提供、无担保）、语言说明（当前仅中文、后续可能多语言）。
+- i18n：按 `navigator.language` 显示 **zh-CN / zh-Hant / en**（其它语言回退英文）；同意后写入 `localStorage['zcfi_compliance_consent_v1'] = {version:1, lang, acceptedAt}`，刷新/静默登录不再弹；localStorage 不可用时无法持久化（每次提示，不放行未同意）。
+
+### 验证
+
+- 新增 `local_dev/_fix-ui/v242-test.mjs`：28/28（20 条预览尺寸/多行/390px、三页字体冻结、首登合规弹窗、中文/英文、Esc 不关闭、同意持久化、刷新自动登录、拒绝退出、显式登录）。
+- 回归：`fix-smoke` 34/34、`merge-edit-test` 9/9、`anim-gesture-test` 12/12、`_fix-ui/smoke` 43/43；仓库四套 109/78/20/34 全绿；三页内联脚本 node --check 10540 行通过。
+
 ## [2.4.1] - 2026-11-28
 
 展开/收起动画与长按保护。页面版本 **R5 · v2.4.1** / **R3 · v2.4.1**（core v2.4.0 不变）。
