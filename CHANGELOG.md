@@ -3,6 +3,21 @@
 本项目的页面/数据层均随 GitHub Pages 发布，版本按「核心（js/core.js）+ 功能轮次」记录。
 日期格式：`YYYY-MM-DD`。
 
+## [2.4.3] - 2026-11-30
+
+合规弹窗多语言选择器 + 取消同意持久化。页面版本 **R5 · v2.4.3** / **R3 · v2.4.3**（core v2.4.0 不变）。
+
+### 新增/变更
+
+- **20 种热门语言选择器**：合规弹窗右上新增 `#compliance-lang`，支持 简体中文、繁體中文、English、日本語、한국어、Español、Français、Deutsch、Português、Русский、العربية、हिन्दी、Italiano、Türkçe、ไทย、Tiếng Việt、Bahasa Indonesia、Nederlands、Polski、Українська；默认按 `navigator.language`，切换即时重渲染标题/正文/按钮，语言仅当前弹窗生效（不写存储）。
+- **阿拉伯语 RTL**：`ar` 时 modal `dir=rtl`、正文右对齐，按钮区 `direction:ltr` 保证顺序稳定。
+- **取消同意持久化**：删除 `zcfi_compliance_consent_v1` 及所有读写逻辑；每次进入后台（首次/刷新/静默自动登录/退出重登）都必须手动点「同意并进入」，拒绝则退出登录。
+- **语言说明文案**：中文严格改为“当前工具内语言仅支持简体中文，后续可能增加其他语言；本弹窗显示语言仅在当前弹窗生效。”，其它语言按意翻译。
+
+### 验证
+
+- 新增 `local_dev/_fix-ui/v243-test.mjs`：26/26（20 条打印预览、三页字体冻结、首次弹窗+无 consent 键、语言说明严格文案、20 语言选择器、同意进入无持久化、刷新再弹、en/ja/ar 切换与 RTL、ja-JP 默认、拒绝退出、无 pageerror）。
+- 回归：fix-smoke 34/34、merge-edit 9/9、anim-gesture 12/12、_fix-ui/smoke 43/43；仓库 verify 118/118、test-core 78/78、test-lodop-loader 20/20、test-merge-render 34/34；三页 node --check 通过。
 ## [2.4.2] - 2026-11-30
 
 打印预览多列修复、品牌字体冻结、登录合规免责声明。页面版本 **R5 · v2.4.2** / **R3 · v2.4.2**（core v2.4.0 不变）。

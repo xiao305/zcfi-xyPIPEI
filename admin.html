@@ -1475,6 +1475,16 @@
             max-width: 680px;
             text-align: left;
         }
+        /* v2.4.3：阿拉伯语 RTL 对齐（按钮区 direction 固定 ltr，顺序不乱） */
+        .compliance-modal[dir="rtl"] {
+            text-align: right;
+        }
+        .compliance-modal[dir="rtl"] .compliance-lang-row {
+            justify-content: flex-start;
+        }
+        .compliance-modal[dir="rtl"] .compliance-footer {
+            text-align: right;
+        }
         .compliance-modal h3 {
             font-size: 20px;
             font-weight: 700;
@@ -1483,7 +1493,28 @@
         .compliance-lead {
             font-size: 14px;
             color: #475569;
-            margin-bottom: 14px;
+            margin-bottom: 10px;
+        }
+        .compliance-lang-row {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 8px;
+            margin-bottom: 12px;
+            font-size: 13px;
+            color: #475569;
+        }
+        .compliance-lang-row select {
+            min-width: 170px;
+            padding: 6px 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            background: #fff;
+            color: #1f2937;
+            font-size: 13px;
+        }
+        .compliance-actions {
+            direction: ltr; /* 阿拉伯语 RTL 下按钮顺序保持稳定 */
         }
         .compliance-body {
             max-height: 52vh;
@@ -2010,6 +2041,10 @@
     <div class="modal compliance-modal" role="document">
         <h3 id="compliance-title"></h3>
         <p class="compliance-lead" id="compliance-lead"></p>
+        <div class="compliance-lang-row">
+            <label for="compliance-lang" id="compliance-lang-label">语言</label>
+            <select id="compliance-lang" aria-label="选择弹窗语言"></select>
+        </div>
         <div class="compliance-body" id="compliance-body"></div>
         <p class="compliance-footer" id="compliance-footer"></p>
         <div class="compliance-actions">
@@ -4889,131 +4924,447 @@ function refreshFromRemote() {
         });
 }
 
-// ---------- v2.4.2 合规使用须知（登录校验成功后、进入后台前必须同意） ----------
-var COMPLIANCE_CONSENT_KEY = 'zcfi_compliance_consent_v1';
-var COMPLIANCE_CONSENT_VERSION = 1;
+// ---------- v2.4.3 合规使用须知（登录校验成功后、进入后台前必须同意；语言选择仅本次弹窗生效，不持久化） ----------
 var compliancePromise = null;
 var complianceResolve = null;
-var complianceCurrentLang = 'zh-CN';
-var complianceOverlayEl = $('compliance-overlay');
-var complianceTitleEl = $('compliance-title');
-var complianceLeadEl = $('compliance-lead');
-var complianceBodyEl = $('compliance-body');
-var complianceFooterEl = $('compliance-footer');
-var complianceAcceptEl = $('compliance-accept');
-var complianceDeclineEl = $('compliance-decline');
+var complianceCurrentLang = "zh-CN";
+var complianceOverlayEl = $("compliance-overlay");
+var complianceModalEl = complianceOverlayEl ? complianceOverlayEl.querySelector(".compliance-modal") : null;
+var complianceTitleEl = $("compliance-title");
+var complianceLeadEl = $("compliance-lead");
+var complianceBodyEl = $("compliance-body");
+var complianceFooterEl = $("compliance-footer");
+var complianceAcceptEl = $("compliance-accept");
+var complianceDeclineEl = $("compliance-decline");
+var complianceLangSelect = $("compliance-lang");
+var complianceLangLabelEl = $("compliance-lang-label");
+
+var COMPLIANCE_LANGS = [
+    ["zh-CN", "简体中文"],
+    ["zh-Hant", "繁體中文"],
+    ["en", "English"],
+    ["ja", "日本語"],
+    ["ko", "한국어"],
+    ["es", "Español"],
+    ["fr", "Français"],
+    ["de", "Deutsch"],
+    ["pt", "Português"],
+    ["ru", "Русский"],
+    ["ar", "العربية"],
+    ["hi", "हिन्दी"],
+    ["it", "Italiano"],
+    ["tr", "Türkçe"],
+    ["th", "ไทย"],
+    ["vi", "Tiếng Việt"],
+    ["id", "Bahasa Indonesia"],
+    ["nl", "Nederlands"],
+    ["pl", "Polski"],
+    ["uk", "Українська"]
+];
 
 var COMPLIANCE_COPY = {
-    'zh-CN': {
-        title: '使用须知与免责声明',
-        lead: '开始使用前，请阅读并同意以下内容',
+    "zh-CN": {
+        title: "使用须知与免责声明",
+        lead: "开始使用前，请阅读并同意以下内容",
+        langLabel: "语言",
         sections: [
-            { h: '一、合规使用', p: '使用本工具即表示你同意遵守你所在国家/地区以及中华人民共和国（中国大陆）的法律法规、平台规则与公序良俗；不得将本工具用于任何违法、侵权、欺诈或其他不当用途。因使用本工具产生的一切责任由使用者自行承担。' },
-            { h: '二、数据与 Gist 风险', p: '本页面的全部商品数据保存在你自己的 GitHub Gist 中，本页面不会向作者服务器发送或转存任何数据。请注意：任何获得完整 Gist ID 的人都可以访问并查看该 Gist 内容（Secret Gist 并不等于私有）。建议使用专用 GitHub 账号作为 Gist 的存放对象，并谨慎放置重要或敏感信息；因分享、泄露或权限配置不当造成的后果由使用者自行承担，作者不承担责任。' },
-            { h: '三、免责声明', p: '本工具按“现状”提供，不附带任何明示或默示的担保。对于因使用或无法使用本工具而造成的任何直接或间接损失，作者不承担责任。' },
-            { h: '四、语言说明', p: '当前界面仅支持中文，后续可能增加其他语言；本弹窗会根据浏览器语言显示。' }
+            { h: "一、合规使用", p: "使用本工具即表示你同意遵守你所在国家/地区以及中华人民共和国（中国大陆）的法律法规、平台规则与公序良俗；不得将本工具用于任何违法、侵权、欺诈或其他不当用途。因使用本工具产生的一切责任由使用者自行承担。" },
+            { h: "二、数据与 Gist 风险", p: "本页面的全部商品数据保存在你自己的 GitHub Gist 中，本页面不会向作者服务器发送或转存任何数据。请注意：任何获得完整 Gist ID 的人都可以访问并查看该 Gist 内容（Secret Gist 并不等于私有）。建议使用专用 GitHub 账号作为 Gist 的存放对象，并谨慎放置重要或敏感信息；因分享、泄露或权限配置不当造成的后果由使用者自行承担，作者不承担责任。" },
+            { h: "三、免责声明", p: "本工具按“现状”提供，不附带任何明示或默示的担保。对于因使用或无法使用本工具而造成的任何直接或间接损失，作者不承担责任。" },
+            { h: "四、语言说明", p: "当前工具内语言仅支持简体中文，后续可能增加其他语言；本弹窗显示语言仅在当前弹窗生效。" }
         ],
-        footer: '点击同意即表示你已阅读并同意以上全部内容。',
-        accept: '同意并进入',
-        decline: '不同意并退出',
-        acceptedToast: '已同意使用须知，正在进入后台',
-        declinedToast: '已退出：不同意使用须知无法进入后台',
-        connectedToast: '已连接，数据加载成功'
+        footer: "点击同意即表示你已阅读并同意以上全部内容。",
+        accept: "同意并进入",
+        decline: "不同意并退出",
+        acceptedToast: "已同意使用须知，正在进入后台",
+        declinedToast: "已退出：不同意使用须知无法进入后台",
+        connectedToast: "已连接，数据加载成功"
     },
-    'zh-Hant': {
-        title: '使用須知與免責聲明',
-        lead: '開始使用前，請閱讀並同意以下內容',
+    "zh-Hant": {
+        title: "使用須知與免責聲明",
+        lead: "開始使用前，請閱讀並同意以下內容",
+        langLabel: "語言",
         sections: [
-            { h: '一、合規使用', p: '使用本工具即表示你同意遵守你所在國家/地區以及中華人民共和國（中國大陸）的法律法規、平台規則與公序良俗；不得將本工具用於任何違法、侵權、欺詐或其他不當用途。因使用本工具產生的一切責任由使用者自行承擔。' },
-            { h: '二、數據與 Gist 風險', p: '本頁面的全部商品數據保存在你自己的 GitHub Gist 中，本頁面不會向作者伺服器發送或轉存任何數據。請注意：任何獲得完整 Gist ID 的人都可以訪問並查看該 Gist 內容（Secret Gist 並不等於私有）。建議使用專用 GitHub 帳號作為 Gist 的存放對象，並謹慎放置重要或敏感資訊；因分享、洩露或權限配置不當造成的後果由使用者自行承擔，作者不承擔責任。' },
-            { h: '三、免責聲明', p: '本工具按「現狀」提供，不附帶任何明示或默示的擔保。對於因使用或無法使用本工具而造成的任何直接或間接損失，作者不承擔責任。' },
-            { h: '四、語言說明', p: '當前介面僅支援中文，後續可能增加其他語言；本彈窗會根據瀏覽器語言顯示。' }
+            { h: "一、合規使用", p: "使用本工具即表示你同意遵守你所在國家/地區以及中華人民共和國（中國大陸）的法律法規、平台規則與公序良俗；不得將本工具用於任何違法、侵權、欺詐或其他不當用途。因使用本工具產生的一切責任由使用者自行承擔。" },
+            { h: "二、數據與 Gist 風險", p: "本頁面的全部商品數據保存在你自己的 GitHub Gist 中，本頁面不會向作者伺服器發送或轉存任何數據。請注意：任何獲得完整 Gist ID 的人都可以訪問並查看該 Gist 內容（Secret Gist 並不等於私有）。建議使用專用 GitHub 帳號作為 Gist 的存放對象，並謹慎放置重要或敏感資訊；因分享、洩露或權限配置不當造成的後果由使用者自行承擔，作者不承擔責任。" },
+            { h: "三、免責聲明", p: "本工具按「現狀」提供，不附帶任何明示或默示的擔保。對於因使用或無法使用本工具而造成的任何直接或間接損失，作者不承擔責任。" },
+            { h: "四、語言說明", p: "當前工具內語言僅支援簡體中文，後續可能增加其他語言；本彈窗顯示語言僅在當前彈窗生效。" }
         ],
-        footer: '點擊同意即表示你已閱讀並同意以上全部內容。',
-        accept: '同意並進入',
-        decline: '不同意並退出',
-        acceptedToast: '已同意使用須知，正在進入後台',
-        declinedToast: '已退出：不同意使用須知無法進入後台',
-        connectedToast: '已連接，數據載入成功'
+        footer: "點擊同意即表示你已閱讀並同意以上全部內容。",
+        accept: "同意並進入",
+        decline: "不同意並退出",
+        acceptedToast: "已同意使用須知，正在進入後台",
+        declinedToast: "已退出：不同意使用須知無法進入後台",
+        connectedToast: "已連接，數據載入成功"
     },
     en: {
-        title: 'Before You Start',
-        lead: 'Please read and agree to the following before using this tool.',
+        title: "Before You Start",
+        lead: "Please read and agree to the following before using this tool.",
+        langLabel: "Language",
         sections: [
-            { h: '1. Lawful Use', p: 'By using this tool you agree to comply with the laws, regulations and platform rules of your country/region and of the People\'s Republic of China (mainland China), and with public order and good customs. You must not use this tool for any illegal, infringing, fraudulent or otherwise improper purpose. You are solely responsible for any consequences of your use.' },
-            { h: '2. Data and Gist Risks', p: 'All product data on this page is stored in your own GitHub Gist. This page does not send or copy any data to the author\'s servers. Please note: anyone who obtains the full Gist ID can access and read the contents of that Gist (a Secret Gist is NOT private). We recommend using a dedicated GitHub account as the Gist owner and avoiding important or sensitive information. You are responsible for any consequences caused by sharing, leaks or improper permission settings; the author assumes no liability.' },
-            { h: '3. Disclaimer', p: 'This tool is provided "as is" without any express or implied warranty. The author is not liable for any direct or indirect loss arising from the use of, or inability to use, this tool.' },
-            { h: '4. Language Notice', p: 'The current interface supports Chinese only; other languages may be added later. This dialog is displayed according to your browser language.' }
+            { h: "1. Lawful Use", p: "By using this tool you agree to comply with the laws, regulations and platform rules of your country/region and of the People's Republic of China (mainland China), and with public order and good customs. You must not use this tool for any illegal, infringing, fraudulent or otherwise improper purpose. You are solely responsible for any consequences of your use." },
+            { h: "2. Data and Gist Risks", p: "All product data on this page is stored in your own GitHub Gist. This page does not send or copy any data to the author's servers. Anyone who obtains the full Gist ID can access and read that Gist (a Secret Gist is NOT private). Use a dedicated GitHub account and avoid important or sensitive information. You are responsible for consequences caused by sharing, leaks or improper permission settings; the author assumes no liability." },
+            { h: "3. Disclaimer", p: "This tool is provided \"as is\" without any express or implied warranty. The author is not liable for any direct or indirect loss arising from the use of, or inability to use, this tool." },
+            { h: "4. Language Notice", p: "The tool interface currently supports Simplified Chinese only; more languages may be added later. The language selected in this dialog applies only to this dialog." }
         ],
-        footer: 'By clicking Agree, you confirm that you have read and agree to all of the above.',
-        accept: 'I Agree and Continue',
-        decline: 'Decline and Exit',
-        acceptedToast: 'Consent recorded. Entering the admin panel.',
-        declinedToast: 'Exited: consent is required to enter the admin panel.',
-        connectedToast: 'Connected. Data loaded.'
+        footer: "By clicking Agree, you confirm that you have read and agree to all of the above.",
+        accept: "I Agree and Continue",
+        decline: "Decline and Exit",
+        acceptedToast: "Consent recorded. Entering the admin panel.",
+        declinedToast: "Exited: consent is required to enter the admin panel.",
+        connectedToast: "Connected. Data loaded."
+    },
+    ja: {
+        title: "使用上の注意と免責事項",
+        lead: "ご利用前に以下の内容をお読みいただき、同意してください。",
+        langLabel: "言語",
+        sections: [
+            { h: "1. 合法的な使用", p: "本ツールの使用は、お住まいの国・地域および中華人民共和国（中国本土）の法令・プラットフォーム規則・公序良俗を遵守することを意味します。違法・権利侵害・詐欺その他の不適切な目的に使用してはなりません。使用に起因する一切の責任は利用者が負います。" },
+            { h: "2. データと Gist のリスク", p: "すべての商品データは利用者自身の GitHub Gist に保存され、作者のサーバーへ送信・転送されることはありません。完全な Gist ID を入手した者は誰でもその内容を閲覧できます（Secret Gist は非公開ではありません）。専用の GitHub アカウントの使用を推奨し、重要・機密情報は置かないでください。共有・漏洩・権限設定の不備による結果は利用者が負い、作者は責任を負いません。" },
+            { h: "3. 免責事項", p: "本ツールは「現状のまま」提供され、明示・黙示の保証はありません。使用または使用不能により生じた直接的・間接的損害について作者は責任を負いません。" },
+            { h: "4. 言語について", p: "現在のツール内言語は簡体字中国語のみで、今後他の言語が追加される可能性があります。本ダイアログの表示言語はこのダイアログ内でのみ有効です。" }
+        ],
+        footer: "同意をクリックすると、上記すべてを読み同意したものとみなされます。",
+        accept: "同意して開始",
+        decline: "同意せず終了",
+        acceptedToast: "同意しました。管理画面に入ります。",
+        declinedToast: "終了しました。同意しない場合は管理画面に入れません。",
+        connectedToast: "接続しました。データを読み込みました。"
+    },
+    ko: {
+        title: "사용 안내 및 면책 조항",
+        lead: "시작하기 전에 아래 내용을 읽고 동의해 주세요.",
+        langLabel: "언어",
+        sections: [
+            { h: "1. 합법적 사용", p: "본 도구를 사용하면 거주 국가/지역 및 중화인민공화국(중국 본토)의 법률·플랫폼 규칙·공서양속을 준수하는 데 동의하는 것입니다. 불법·권리 침해·사기 또는 기타 부적절한 목적으로 사용해서는 안 됩니다. 사용으로 인한 모든 책임은 사용자에게 있습니다." },
+            { h: "2. 데이터 및 Gist 위험", p: "모든 상품 데이터는 사용자의 GitHub Gist에 저장되며, 작성자 서버로 전송·이전되지 않습니다. 전체 Gist ID를 아는 사람은 누구나 해당 Gist 내용을 열람할 수 있습니다(Secret Gist도 비공개가 아닙니다). 전용 GitHub 계정을 사용하고 중요·민감 정보는 보관하지 마세요. 공유·유출·권한 설정 부주의로 인한 결과는 사용자가 부담하며 작성자는 책임지지 않습니다." },
+            { h: "3. 면책", p: "본 도구는 \"있는 그대로\" 제공되며 명시적·묵시적 보증이 없습니다. 사용 또는 사용 불가로 인한 직접·간접 손실에 대해 작성자는 책임지지 않습니다." },
+            { h: "4. 언어 안내", p: "현재 도구 내 언어는 중국어 간체만 지원하며 향후 다른 언어가 추가될 수 있습니다. 본 대화상자의 표시 언어는 이 대화상자에서만 적용됩니다." }
+        ],
+        footer: "동의를 클릭하면 위 내용을 모두 읽고 동의한 것으로 간주됩니다.",
+        accept: "동의하고 시작",
+        decline: "동의하지 않고 종료",
+        acceptedToast: "동의했습니다. 관리자 화면으로 들어갑니다.",
+        declinedToast: "종료했습니다. 동의하지 않으면 관리자 화면에 들어갈 수 없습니다.",
+        connectedToast: "연결되었습니다. 데이터를 불러왔습니다."
+    },
+    es: {
+        title: "Aviso de uso y exención de responsabilidad",
+        lead: "Antes de comenzar, lee y acepta lo siguiente.",
+        langLabel: "Idioma",
+        sections: [
+            { h: "1. Uso legal", p: "Al usar esta herramienta aceptas cumplir las leyes, normas y reglas de plataforma de tu país/región y de la República Popular China (China continental), así como el orden público. No debes usarla para fines ilegales, infractores, fraudulentos o impropios. Eres el único responsable de las consecuencias de su uso." },
+            { h: "2. Datos y riesgos de Gist", p: "Todos los datos se guardan en tu propio Gist de GitHub; esta página no envía ni copia datos a servidores del autor. Cualquiera que obtenga el ID completo del Gist puede acceder y leer su contenido (un Gist secreto NO es privado). Usa una cuenta dedicada y evita información importante o sensible. Eres responsable de las consecuencias de compartir, filtrar o configurar mal los permisos; el autor no asume responsabilidad." },
+            { h: "3. Exención de responsabilidad", p: "La herramienta se proporciona \"tal cual\", sin garantías expresas ni implícitas. El autor no es responsable de pérdidas directas o indirectas derivadas del uso o de la imposibilidad de uso." },
+            { h: "4. Aviso de idioma", p: "La interfaz solo admite chino simplificado; podrían añadirse otros idiomas. El idioma seleccionado en este diálogo solo se aplica a este diálogo." }
+        ],
+        footer: "Al hacer clic en Aceptar confirmas que has leído y aceptas todo lo anterior.",
+        accept: "Acepto y continúo",
+        decline: "Rechazo y salgo",
+        acceptedToast: "Aceptado. Entrando al panel de administración.",
+        declinedToast: "Saliste: se requiere aceptación para entrar al panel.",
+        connectedToast: "Conectado. Datos cargados."
+    },
+    fr: {
+        title: "Conditions d'utilisation et clause de non-responsabilité",
+        lead: "Avant de commencer, veuillez lire et accepter ce qui suit.",
+        langLabel: "Langue",
+        sections: [
+            { h: "1. Utilisation légale", p: "En utilisant cet outil, vous acceptez de respecter les lois, règlements et règles de plateforme de votre pays/région et de la République populaire de Chine (Chine continentale), ainsi que l'ordre public. Toute utilisation illégale, contrefaisante, frauduleuse ou inappropriée est interdite. Vous êtes seul responsable des conséquences de votre utilisation." },
+            { h: "2. Données et risques liés à Gist", p: "Toutes les données sont stockées dans votre propre Gist GitHub ; cette page n'envoie ni ne copie aucune donnée vers les serveurs de l'auteur. Toute personne disposant de l'ID complet du Gist peut y accéder et le lire (un Gist secret n'est PAS privé). Utilisez un compte dédié et évitez les informations importantes ou sensibles. Vous êtes responsable des conséquences liées au partage, aux fuites ou à une mauvaise configuration des droits ; l'auteur décline toute responsabilité." },
+            { h: "3. Non-responsabilité", p: "L'outil est fourni « en l'état », sans garantie expresse ou implicite. L'auteur n'est pas responsable des pertes directes ou indirectes résultant de l'utilisation ou de l'impossibilité d'utiliser l'outil." },
+            { h: "4. Langue", p: "L'interface ne prend en charge que le chinois simplifié ; d'autres langues pourront être ajoutées. La langue choisie dans ce dialogue ne s'applique qu'à ce dialogue." }
+        ],
+        footer: "En cliquant sur J'accepte, vous confirmez avoir lu et accepté l'ensemble de ce qui précède.",
+        accept: "J'accepte et continue",
+        decline: "Refuser et quitter",
+        acceptedToast: "Accepté. Entrée dans l'administration.",
+        declinedToast: "Quitté : l'acceptation est obligatoire pour entrer.",
+        connectedToast: "Connecté. Données chargées."
+    },
+    de: {
+        title: "Nutzungshinweise und Haftungsausschluss",
+        lead: "Bitte lies und akzeptiere Folgendes, bevor du beginnst.",
+        langLabel: "Sprache",
+        sections: [
+            { h: "1. Rechtmäßige Nutzung", p: "Mit der Nutzung dieses Tools erklärst du dich damit einverstanden, die Gesetze, Vorschriften und Plattformregeln deines Landes/deiner Region sowie der Volksrepublik China (Festlandchina) und die öffentliche Ordnung einzuhalten. Eine Nutzung für illegale, rechtsverletzende, betrügerische oder sonst unzulässige Zwecke ist untersagt. Du allein trägst die Verantwortung für die Folgen der Nutzung." },
+            { h: "2. Daten- und Gist-Risiken", p: "Alle Produktdaten werden in deinem eigenen GitHub-Gist gespeichert; diese Seite sendet oder kopiert keine Daten an Server des Autors. Jeder, der die vollständige Gist-ID kennt, kann den Inhalt einsehen (ein Secret-Gist ist NICHT privat). Verwende ein dediziertes Konto und vermeide wichtige oder sensible Informationen. Für Folgen durch Weitergabe, Leaks oder falsche Berechtigungen haftest du selbst; der Autor übernimmt keine Haftung." },
+            { h: "3. Haftungsausschluss", p: "Das Tool wird „wie besehen“ ohne ausdrückliche oder stillschweigende Gewährleistung bereitgestellt. Der Autor haftet nicht für direkte oder indirekte Schäden aus der Nutzung oder Nichtnutzbarkeit." },
+            { h: "4. Sprachen", p: "Die Oberfläche unterstützt derzeit nur vereinfachtes Chinesisch; weitere Sprachen können folgen. Die in diesem Dialog gewählte Sprache gilt nur für diesen Dialog." }
+        ],
+        footer: "Mit Klick auf Zustimmen bestätigst du, alles oben gelesen und akzeptiert zu haben.",
+        accept: "Zustimmen und fortfahren",
+        decline: "Ablehnen und beenden",
+        acceptedToast: "Zugestimmt. Öffne die Verwaltung.",
+        declinedToast: "Beendet: Zustimmung ist für den Zugang erforderlich.",
+        connectedToast: "Verbunden. Daten geladen."
+    },
+    pt: {
+        title: "Aviso de uso e isenção de responsabilidade",
+        lead: "Antes de começar, leia e aceite o seguinte.",
+        langLabel: "Idioma",
+        sections: [
+            { h: "1. Uso legal", p: "Ao usar esta ferramenta você concorda em cumprir as leis, regulamentos e regras de plataforma do seu país/região e da República Popular da China (China continental), bem como a ordem pública. Não use para fins ilegais, infratores, fraudulentos ou impróprios. Você é o único responsável pelas consequências do uso." },
+            { h: "2. Dados e riscos do Gist", p: "Todos os dados são armazenados no seu próprio Gist do GitHub; esta página não envia nem copia dados para servidores do autor. Qualquer pessoa com o ID completo do Gist pode acessar e ler o conteúdo (um Gist secreto NÃO é privado). Use uma conta dedicada e evite informações importantes ou sensíveis. Você é responsável por consequências de compartilhamento, vazamentos ou permissões inadequadas; o autor não assume responsabilidade." },
+            { h: "3. Isenção", p: "A ferramenta é fornecida \"como está\", sem garantias expressas ou implícitas. O autor não responde por perdas diretas ou indiretas decorrentes do uso ou da impossibilidade de uso." },
+            { h: "4. Idioma", p: "A interface suporta apenas chinês simplificado; outros idiomas podem ser adicionados. O idioma escolhido neste diálogo aplica-se apenas a este diálogo." }
+        ],
+        footer: "Ao clicar em Aceitar, você confirma que leu e aceita tudo o acima.",
+        accept: "Aceito e continuar",
+        decline: "Recusar e sair",
+        acceptedToast: "Aceito. Entrando no painel administrativo.",
+        declinedToast: "Saiu: é necessário aceitar para entrar.",
+        connectedToast: "Conectado. Dados carregados."
+    },
+    ru: {
+        title: "Условия использования и отказ от ответственности",
+        lead: "Перед началом работы прочитайте и примите следующее.",
+        langLabel: "Язык",
+        sections: [
+            { h: "1. Законное использование", p: "Используя этот инструмент, вы соглашаетесь соблюдать законы, нормативные акты и правила платформ вашей страны/региона, а также Китайской Народной Республики (материкового Китая) и общественный порядок. Запрещается использовать инструмент в незаконных, нарушающих права, мошеннических или иных недопустимых целях. Всю ответственность за последствия несёт пользователь." },
+            { h: "2. Данные и риски Gist", p: "Все данные хранятся в вашем собственном GitHub Gist; страница не отправляет и не копирует данные на серверы автора. Любой, кто получит полный ID Gist, сможет просмотреть его содержимое (Secret Gist НЕ является приватным). Используйте отдельный аккаунт и не размещайте важную или конфиденциальную информацию. Ответственность за последствия распространения, утечек или неверных разрешений несёт пользователь; автор ответственности не несёт." },
+            { h: "3. Отказ от ответственности", p: "Инструмент предоставляется «как есть», без явных или подразумеваемых гарантий. Автор не несёт ответственности за прямые или косвенные убытки от использования или невозможности использования." },
+            { h: "4. Язык", p: "Интерфейс инструмента поддерживает только упрощённый китайский; другие языки могут быть добавлены позже. Язык, выбранный в этом окне, действует только в этом окне." }
+        ],
+        footer: "Нажимая «Принять», вы подтверждаете, что прочитали и принимаете всё вышесказанное.",
+        accept: "Принять и продолжить",
+        decline: "Отклонить и выйти",
+        acceptedToast: "Принято. Вход в панель управления.",
+        declinedToast: "Выход: без согласия вход в панель невозможен.",
+        connectedToast: "Подключено. Данные загружены."
+    },
+    ar: {
+        title: "إشعار الاستخدام وإخلاء المسؤولية",
+        lead: "قبل البدء، يرجى قراءة الموافقة على ما يلي.",
+        langLabel: "اللغة",
+        sections: [
+            { h: "1. الاستخدام القانوني", p: "باستخدامك هذه الأداة فإنك توافق على الالتزام بقوانين ولوائح وقواعد منصات بلدك/منطقتك وبجمهورية الصين الشعبية (الصين القارية) وبالنظام العام. يُحظر استخدام الأداة لأي غرض غير قانوني أو منتهك للحقوق أو احتيالي أو غير لائق. تتحمل أنت وحدك مسؤولية أي عواقب ناتجة عن الاستخدام." },
+            { h: "2. البيانات ومخاطر Gist", p: "تُحفظ جميع بيانات المنتجات في Gist الخاص بك على GitHub، ولا ترسل هذه الصفحة أو تنسخ أي بيانات إلى خوادم المؤلف. أي شخص يحصل على معرف Gist الكامل يمكنه الوصول إلى محتواه وقراءته (Gist السري ليس خاصاً). استخدم حساب GitHub مخصصاً وتجنب المعلومات المهمة أو الحساسة. تتحمل مسؤولية العواقب الناتجة عن المشاركة أو التسريب أو إعدادات الأذونات غير الصحيحة، ولا يتحمل المؤلف أي مسؤولية." },
+            { h: "3. إخلاء المسؤولية", p: "تُقدَّم الأداة \"كما هي\" دون أي ضمان صريح أو ضمني. لا يتحمل المؤلف مسؤولية أي خسائر مباشرة أو غير مباشرة ناتجة عن الاستخدام أو عدم القدرة على الاستخدام." },
+            { h: "4. اللغة", p: "واجهة الأداة تدعم اللغة الصينية المبسطة فقط حالياً، وقد تُضاف لغات أخرى لاحقاً. اللغة المختارة في هذا المربع تُطبق على هذا المربع فقط." }
+        ],
+        footer: "بالنقر على \"أوافق وأتابع\" فإنك تؤكد أنك قرأت ووافقت على كل ما ورد أعلاه.",
+        accept: "أوافق وأتابع",
+        decline: "أرفض وأخرج",
+        acceptedToast: "تمت الموافقة. جارٍ الدخول إلى لوحة الإدارة.",
+        declinedToast: "تم الخروج: الموافقة مطلوبة للدخول إلى لوحة الإدارة.",
+        connectedToast: "تم الاتصال. تم تحميل البيانات."
+    },
+    hi: {
+        title: "उपयोग सूचना और अस्वीकरण",
+        lead: "शुरू करने से पहले निम्नलिखित पढ़ें और सहमत हों।",
+        langLabel: "भाषा",
+        sections: [
+            { h: "1. वैध उपयोग", p: "इस टूल का उपयोग करके आप अपने देश/क्षेत्र तथा पीपल्स रिपब्लिक ऑफ चाइना (मुख्य भूमि चीन) के कानून, नियम और प्लेटफ़ॉर्म नियमों तथा सार्वजनिक व्यवस्था का पालन करने के लिए सहमत होते हैं। इसका उपयोग किसी अवैध, अधिकार-उल्लंघन, धोखाधड़ी या अनुचित उद्देश्य के लिए न करें। उपयोग के सभी परिणामों की ज़िम्मेदारी उपयोगकर्ता की है।" },
+            { h: "2. डेटा और Gist जोखिम", p: "सभी उत्पाद डेटा आपके अपने GitHub Gist में संग्रहीत होता है; यह पृष्ठ लेखक के सर्वर पर कोई डेटा नहीं भेजता या कॉपी करता है। पूरा Gist ID प्राप्त करने वाला कोई भी व्यक्ति उसकी सामग्री देख सकता है (Secret Gist निजी नहीं होता)। समर्पित GitHub खाता उपयोग करें और महत्वपूर्ण/संवेदनशील जानकारी न रखें। साझा करने, लीक या गलत अनुमतियों के परिणामों की ज़िम्मेदारी उपयोगकर्ता की है; लेखक उत्तरदायी नहीं है।" },
+            { h: "3. अस्वीकरण", p: "यह टूल \"जैसा है\" प्रदान किया गया है, किसी स्पष्ट या निहित वारंटी के बिना। उपयोग या उपयोग न कर पाने से होने वाली किसी भी प्रत्यक्ष या अप्रत्यक्ष हानि के लिए लेखक उत्तरदायी नहीं है।" },
+            { h: "4. भाषा सूचना", p: "टूल का इंटरफ़ेस अभी केवल सरलीकृत चीनी भाषा का समर्थन करता है; आगे अन्य भाषाएँ जोड़ी जा सकती हैं। इस डायलॉग में चुनी गई भाषा केवल इसी डायलॉग पर लागू होती है।" }
+        ],
+        footer: "\"सहमत हूँ\" पर क्लिक करके आप पुष्टि करते हैं कि आपने ऊपर की सभी बातें पढ़ी और स्वीकार की हैं।",
+        accept: "सहमत हूँ और जारी रखें",
+        decline: "असहमत हूँ और बाहर निकलें",
+        acceptedToast: "सहमति दर्ज हुई। एडमिन पैनल में प्रवेश कर रहे हैं।",
+        declinedToast: "बाहर निकले: एडमिन पैनल में प्रवेश के लिए सहमति आवश्यक है।",
+        connectedToast: "कनेक्ट हो गया। डेटा लोड हुआ।"
+    },
+    it: {
+        title: "Avviso d'uso ed esclusione di responsabilità",
+        lead: "Prima di iniziare, leggi e accetta quanto segue.",
+        langLabel: "Lingua",
+        sections: [
+            { h: "1. Uso legale", p: "Usando questo strumento accetti di rispettare le leggi, i regolamenti e le regole delle piattaforme del tuo paese/regione e della Repubblica Popolare Cinese (Cina continentale), nonché l'ordine pubblico. È vietato usarlo per scopi illegali, lesivi di diritti, fraudolenti o impropri. Sei l'unico responsabile delle conseguenze dell'uso." },
+            { h: "2. Dati e rischi Gist", p: "Tutti i dati sono salvati nel tuo Gist GitHub; questa pagina non invia né copia dati ai server dell'autore. Chiunque ottenga l'ID completo del Gist può accedere e leggerne il contenuto (un Gist segreto NON è privato). Usa un account dedicato ed evita informazioni importanti o sensibili. Sei responsabile delle conseguenze di condivisione, fughe o permessi errati; l'autore non si assume responsabilità." },
+            { h: "3. Esclusione di responsabilità", p: "Lo strumento è fornito \"così com'è\", senza garanzie esplicite o implicite. L'autore non è responsabile di perdite dirette o indirette derivanti dall'uso o dall'impossibilità d'uso." },
+            { h: "4. Lingua", p: "L'interfaccia supporta solo il cinese semplificato; altre lingue potranno essere aggiunte. La lingua scelta in questa finestra vale solo per questa finestra." }
+        ],
+        footer: "Facendo clic su Accetto confermi di aver letto e accettato tutto quanto sopra.",
+        accept: "Accetto e continuo",
+        decline: "Rifiuto ed esco",
+        acceptedToast: "Accettato. Accesso al pannello di amministrazione.",
+        declinedToast: "Uscito: per entrare è necessario accettare.",
+        connectedToast: "Connesso. Dati caricati."
+    },
+    tr: {
+        title: "Kullanım Bilgilendirmesi ve Sorumluluk Reddi",
+        lead: "Başlamadan önce lütfen aşağıdakileri okuyup kabul edin.",
+        langLabel: "Dil",
+        sections: [
+            { h: "1. Yasal kullanım", p: "Bu aracı kullanarak ülkenizin/bölgenizin ve Çin Halk Cumhuriyeti'nin (anakara Çin) yasalarına, düzenlemelerine, platform kurallarına ve kamu düzenine uymayı kabul edersiniz. Aracı yasa dışı, hak ihlali, dolandırıcılık veya uygunsuz amaçlarla kullanamazsınız. Kullanımdan doğan tüm sorumluluk kullanıcıya aittir." },
+            { h: "2. Veri ve Gist riskleri", p: "Tüm ürün verileri kendi GitHub Gist'inizde saklanır; bu sayfa yazarın sunucularına veri göndermez veya kopyalamaz. Tam Gist ID'sini ele geçiren herkes içeriği görüntüleyebilir (Secret Gist özel DEĞİLDİR). Özel bir GitHub hesabı kullanın ve önemli/hassas bilgi koymayın. Paylaşım, sızıntı veya yanlış izinlerden doğan sonuçlardan kullanıcı sorumludur; yazar sorumluluk kabul etmez." },
+            { h: "3. Sorumluluk reddi", p: "Araç \"olduğu gibi\" sunulur; açık veya zımni garanti yoktur. Kullanım veya kullanılamamasından doğan doğrudan/dolaylı kayıplardan yazar sorumlu değildir." },
+            { h: "4. Dil bilgisi", p: "Araç arayüzü şu anda yalnızca Basitleştirilmiş Çince destekler; ileride başka diller eklenebilir. Bu pencerede seçilen dil yalnızca bu pencere için geçerlidir." }
+        ],
+        footer: "Kabul et'e tıklayarak yukarıdakilerin tümünü okuyup kabul ettiğinizi onaylarsınız.",
+        accept: "Kabul et ve devam et",
+        decline: "Reddet ve çık",
+        acceptedToast: "Kabul edildi. Yönetim paneline giriliyor.",
+        declinedToast: "Çıkıldı: panele girmek için kabul gerekli.",
+        connectedToast: "Bağlandı. Veriler yüklendi."
+    },
+    th: {
+        title: "ข้อกำหนดการใช้งานและข้อจำกัดความรับผิด",
+        lead: "ก่อนเริ่มใช้งาน โปรดอ่านและยอมรับเนื้อหาต่อไปนี้",
+        langLabel: "ภาษา",
+        sections: [
+            { h: "1. การใช้งานตามกฎหมาย", p: "การใช้เครื่องมือนี้ถือว่าคุณยอมปฏิบัติตามกฎหมาย ระเบียบ และกฎของแพลตฟอร์มของประเทศ/ภูมิภาคของคุณ และของสาธารณรัฐประชาชนจีน (จีนแผ่นดินใหญ่) รวมถึงความสงบเรียบร้อยของประชาชน ห้ามใช้ในทางที่ผิดกฎหมาย ละเมิดสิทธิ ฉ้อโกง หรือไม่เหมาะสม ผู้ใช้ต้องรับผิดชอบต่อผลที่เกิดขึ้นทั้งหมด" },
+            { h: "2. ข้อมูลและความเสี่ยงของ Gist", p: "ข้อมูลสินค้าทั้งหมดถูกเก็บใน GitHub Gist ของคุณเอง หน้านี้ไม่ส่งหรือคัดลอกข้อมูลไปยังเซิร์ฟเวอร์ของผู้เขียน ใครก็ตามที่ได้ Gist ID แบบเต็มสามารถเข้าถึงและอ่านเนื้อหาได้ (Secret Gist ไม่ใช่ส่วนตัว) แนะนำให้ใช้บัญชี GitHub เฉพาะและหลีกเลี่ยงข้อมูลสำคัญ/ละเอียดอ่อน ผู้ใช้รับผิดชอบผลจากการแชร์ รั่วไหล หรือการตั้งสิทธิ์ผิด ผู้เขียนไม่รับผิดชอบ" },
+            { h: "3. ข้อจำกัดความรับผิด", p: "เครื่องมือนี้ให้บริการ \"ตามสภาพ\" โดยไม่มีการรับประกันโดยชัดแจ้งหรือโดยนัย ผู้เขียนไม่รับผิดชอบต่อความเสียหายทางตรงหรือทางอ้อมจากการใช้หรือไม่สามารถใช้ได้" },
+            { h: "4. ภาษา", p: "อินเทอร์เฟซเครื่องมือรองรับเฉพาะภาษาจีนตัวย่อในขณะนี้ อาจเพิ่มภาษาอื่นในอนาคต ภาษาที่เลือกในกล่องนี้มีผลเฉพาะกล่องนี้เท่านั้น" }
+        ],
+        footer: "การคลิกยอมรับถือว่าคุณได้อ่านและยอมรับเนื้อหาทั้งหมดข้างต้นแล้ว",
+        accept: "ยอมรับและดำเนินการต่อ",
+        decline: "ปฏิเสธและออก",
+        acceptedToast: "ยอมรับแล้ว กำลังเข้าสู่แผงผู้ดูแล",
+        declinedToast: "ออกแล้ว: ต้องยอมรับก่อนจึงจะเข้าแผงผู้ดูแลได้",
+        connectedToast: "เชื่อมต่อแล้ว โหลดข้อมูลเรียบร้อย"
+    },
+    vi: {
+        title: "Thông báo sử dụng và miễn trừ trách nhiệm",
+        lead: "Trước khi bắt đầu, vui lòng đọc và đồng ý với nội dung sau.",
+        langLabel: "Ngôn ngữ",
+        sections: [
+            { h: "1. Sử dụng hợp pháp", p: "Khi sử dụng công cụ này, bạn đồng ý tuân thủ pháp luật, quy định và quy tắc nền tảng của quốc gia/khu vực của bạn và Cộng hòa Nhân dân Trung Hoa (Trung Quốc đại lục), cũng như trật tự công cộng. Không được dùng cho mục đích bất hợp pháp, xâm phạm quyền, gian lận hoặc không phù hợp. Bạn tự chịu mọi trách nhiệm về hậu quả khi sử dụng." },
+            { h: "2. Dữ liệu và rủi ro Gist", p: "Toàn bộ dữ liệu sản phẩm được lưu trong GitHub Gist của chính bạn; trang này không gửi hay sao chép dữ liệu đến máy chủ của tác giả. Bất kỳ ai có ID Gist đầy đủ đều có thể truy cập và xem nội dung (Secret Gist KHÔNG phải riêng tư). Nên dùng tài khoản GitHub chuyên dụng và tránh thông tin quan trọng/nhạy cảm. Bạn chịu trách nhiệm về hậu quả do chia sẻ, rò rỉ hoặc cấu hình quyền sai; tác giả không chịu trách nhiệm." },
+            { h: "3. Miễn trừ trách nhiệm", p: "Công cụ được cung cấp \"nguyên trạng\", không có bảo đảm rõ ràng hay ngụ ý. Tác giả không chịu trách nhiệm cho tổn thất trực tiếp hoặc gián tiếp do việc sử dụng hoặc không thể sử dụng." },
+            { h: "4. Ngôn ngữ", p: "Giao diện công cụ hiện chỉ hỗ trợ tiếng Trung giản thể; có thể bổ sung ngôn ngữ khác sau này. Ngôn ngữ chọn trong hộp thoại này chỉ áp dụng cho hộp thoại này." }
+        ],
+        footer: "Nhấn Đồng ý nghĩa là bạn đã đọc và đồng ý toàn bộ nội dung trên.",
+        accept: "Đồng ý và tiếp tục",
+        decline: "Từ chối và thoát",
+        acceptedToast: "Đã đồng ý. Đang vào bảng quản trị.",
+        declinedToast: "Đã thoát: cần đồng ý để vào bảng quản trị.",
+        connectedToast: "Đã kết nối. Đã tải dữ liệu."
+    },
+    id: {
+        title: "Pemberitahuan Penggunaan dan Penafian",
+        lead: "Sebelum memulai, baca dan setujui hal berikut.",
+        langLabel: "Bahasa",
+        sections: [
+            { h: "1. Penggunaan yang sah", p: "Dengan menggunakan alat ini Anda setuju mematuhi hukum, peraturan, dan aturan platform negara/wilayah Anda serta Republik Rakyat Tiongkok (Tiongkok daratan) dan ketertiban umum. Jangan gunakan untuk tujuan ilegal, melanggar hak, penipuan, atau tidak pantas. Anda bertanggung jawab penuh atas konsekuensi penggunaan." },
+            { h: "2. Data dan risiko Gist", p: "Semua data produk disimpan di GitHub Gist Anda sendiri; halaman ini tidak mengirim atau menyalin data ke server penulis. Siapa pun yang memiliki ID Gist lengkap dapat mengakses dan membaca isinya (Secret Gist BUKAN privat). Gunakan akun GitHub khusus dan hindari informasi penting/sensitif. Anda bertanggung jawab atas konsekuensi berbagi, kebocoran, atau pengaturan izin yang salah; penulis tidak bertanggung jawab." },
+            { h: "3. Penafian", p: "Alat ini disediakan \"apa adanya\" tanpa jaminan tersurat maupun tersirat. Penulis tidak bertanggung jawab atas kerugian langsung atau tidak langsung akibat penggunaan atau ketidakmampuan menggunakan." },
+            { h: "4. Bahasa", p: "Antarmuka alat saat ini hanya mendukung bahasa Mandarin Sederhana; bahasa lain dapat ditambahkan nanti. Bahasa yang dipilih di dialog ini hanya berlaku untuk dialog ini." }
+        ],
+        footer: "Dengan mengeklik Setuju, Anda menyatakan telah membaca dan menyetujui semua hal di atas.",
+        accept: "Setuju dan lanjutkan",
+        decline: "Tolak dan keluar",
+        acceptedToast: "Disetujui. Masuk ke panel admin.",
+        declinedToast: "Keluar: persetujuan diperlukan untuk masuk.",
+        connectedToast: "Terhubung. Data dimuat."
+    },
+    nl: {
+        title: "Gebruiksvoorwaarden en disclaimer",
+        lead: "Lees en accepteer het volgende voordat je begint.",
+        langLabel: "Taal",
+        sections: [
+            { h: "1. Rechtmatig gebruik", p: "Door dit hulpmiddel te gebruiken ga je akkoord met de wetten, regels en platformvoorwaarden van je land/regio en van de Volksrepubliek China (vasteland van China), evenals de openbare orde. Gebruik voor illegale, inbreuk makende, frauduleuze of anderszins ongepaste doeleinden is verboden. Je bent zelf verantwoordelijk voor de gevolgen." },
+            { h: "2. Gegevens en Gist-risico's", p: "Alle productgegevens staan in je eigen GitHub Gist; deze pagina stuurt of kopieert geen gegevens naar servers van de auteur. Iedereen met de volledige Gist-ID kan de inhoud bekijken (een Secret Gist is NIET privé). Gebruik een apart account en vermijd belangrijke of gevoelige informatie. Je bent verantwoordelijk voor gevolgen van delen, lekken of verkeerde rechten; de auteur aanvaardt geen aansprakelijkheid." },
+            { h: "3. Disclaimer", p: "Het hulpmiddel wordt \"as is\" geleverd zonder expliciete of impliciete garanties. De auteur is niet aansprakelijk voor directe of indirecte schade door gebruik of het niet kunnen gebruiken." },
+            { h: "4. Taal", p: "De interface ondersteunt momenteel alleen Vereenvoudigd Chinees; andere talen kunnen later worden toegevoegd. De taal in dit dialoogvenster geldt alleen voor dit venster." }
+        ],
+        footer: "Door op Akkoord te klikken bevestig je alles hierboven te hebben gelezen en geaccepteerd.",
+        accept: "Akkoord en doorgaan",
+        decline: "Weigeren en afsluiten",
+        acceptedToast: "Akkoord. Beheerpaneel wordt geopend.",
+        declinedToast: "Afgesloten: toestemming is nodig voor toegang.",
+        connectedToast: "Verbonden. Gegevens geladen."
+    },
+    pl: {
+        title: "Informacje o użytkowaniu i wyłączenie odpowiedzialności",
+        lead: "Przed rozpoczęciem przeczytaj i zaakceptuj poniższe.",
+        langLabel: "Język",
+        sections: [
+            { h: "1. Zgodne z prawem użytkowanie", p: "Korzystając z tego narzędzia, zgadzasz się przestrzegać prawa, przepisów i regulaminów platformy swojego kraju/regionu oraz Chińskiej Republiki Ludowej (Chin kontynentalnych), a także porządku publicznego. Nie wolno używać go do celów niezgodnych z prawem, naruszających prawa, oszukańczych lub nieodpowiednich. Ponosisz wyłączną odpowiedzialność za skutki użycia." },
+            { h: "2. Dane i ryzyko Gist", p: "Wszystkie dane produktów są przechowywane w Twoim własnym GitHub Gist; ta strona nie wysyła ani nie kopiuje danych na serwery autora. Każdy, kto zna pełny ID Gist, może uzyskać dostęp do treści (Secret Gist NIE jest prywatny). Używaj dedykowanego konta i unikaj ważnych/poufnych informacji. Ponosisz odpowiedzialność za skutki udostępniania, wycieku lub błędnych uprawnień; autor nie ponosi odpowiedzialności." },
+            { h: "3. Wyłączenie odpowiedzialności", p: "Narzędzie jest dostarczane „tak jak jest”, bez gwarancji wyraźnych ani dorozumianych. Autor nie odpowiada za bezpośrednie ani pośrednie straty wynikające z użytkowania lub niemożności użytkowania." },
+            { h: "4. Język", p: "Interfejs obsługuje obecnie tylko uproszczoną chińszczyznę; inne języki mogą zostać dodane. Język wybrany w tym oknie dotyczy tylko tego okna." }
+        ],
+        footer: "Klikając Akceptuję, potwierdzasz przeczytanie i akceptację powyższych treści.",
+        accept: "Akceptuję i kontynuuję",
+        decline: "Odrzucam i wychodzę",
+        acceptedToast: "Zaakceptowano. Wchodzenie do panelu administracyjnego.",
+        declinedToast: "Wyjście: akceptacja jest wymagana do wejścia.",
+        connectedToast: "Połączono. Dane załadowane."
+    },
+    uk: {
+        title: "Умови використання та відмова від відповідальності",
+        lead: "Перед початком роботи прочитайте та прийміть наведене нижче.",
+        langLabel: "Мова",
+        sections: [
+            { h: "1. Законне використання", p: "Використовуючи цей інструмент, ви погоджуєтеся дотримуватися законів, нормативних актів і правил платформ вашої країни/регіону та Китайської Народної Республіки (материкового Китаю), а також громадського порядку. Заборонено використовувати його для незаконних, правопорушних, шахрайських чи інших неналежних цілей. Усю відповідальність за наслідки несе користувач." },
+            { h: "2. Дані та ризики Gist", p: "Усі дані зберігаються у вашому власному GitHub Gist; сторінка не надсилає й не копіює дані на сервери автора. Будь-хто, хто отримає повний ID Gist, зможе переглянути його вміст (Secret Gist НЕ є приватним). Використовуйте окремий акаунт і не розміщуйте важливу чи конфіденційну інформацію. Відповідальність за наслідки поширення, витоку чи неправильних дозволів несе користувач; автор відповідальності не несе." },
+            { h: "3. Відмова від відповідальності", p: "Інструмент надається «як є», без явних чи неявних гарантій. Автор не відповідає за прямі чи непрямі збитки від використання або неможливості використання." },
+            { h: "4. Мова", p: "Інтерфейс інструмента підтримує лише спрощену китайську; інші мови можуть бути додані пізніше. Мова, вибрана в цьому вікні, діє лише в цьому вікні." }
+        ],
+        footer: "Натискаючи «Прийняти», ви підтверджуєте, що прочитали й прийняли все вищезазначене.",
+        accept: "Прийняти й продовжити",
+        decline: "Відхилити й вийти",
+        acceptedToast: "Прийнято. Вхід до панелі керування.",
+        declinedToast: "Вихід: без згоди вхід до панелі неможливий.",
+        connectedToast: "Підключено. Дані завантажено."
     }
 };
 
+function mapComplianceLang(tag) {
+    var value = String(tag || "").toLowerCase();
+    if (!value) return "en";
+    if (/^zh-(tw|hk|mo)\b/.test(value) || /hant/.test(value)) return "zh-Hant";
+    if (/^zh\b/.test(value)) return "zh-CN";
+    var base = value.split("-")[0];
+    return COMPLIANCE_COPY[base] ? base : "en";
+}
 function detectComplianceLang() {
-    var tag = String(navigator.language || (navigator.languages && navigator.languages[0]) || 'en').toLowerCase();
-    if (/^zh-(tw|hk|mo)\b/.test(tag) || /hant/.test(tag)) return 'zh-Hant';
-    if (/^zh\b/.test(tag)) return 'zh-CN';
-    if (/^en\b/.test(tag)) return 'en';
-    return 'en';
+    var tag = navigator.language || (navigator.languages && navigator.languages[0]) || "en";
+    return mapComplianceLang(tag);
 }
-function readComplianceConsent() {
-    try {
-        var raw = localStorage.getItem(COMPLIANCE_CONSENT_KEY);
-        if (!raw) return null;
-        var data = JSON.parse(raw);
-        if (data && Number(data.version) === COMPLIANCE_CONSENT_VERSION) return data;
-    } catch (e) { /* ignore */ }
-    return null;
-}
-function hasComplianceConsent() { return !!readComplianceConsent(); }
-function writeComplianceConsent(lang) {
-    try {
-        localStorage.setItem(COMPLIANCE_CONSENT_KEY, JSON.stringify({
-            version: COMPLIANCE_CONSENT_VERSION,
-            lang: lang || detectComplianceLang(),
-            acceptedAt: Date.now()
-        }));
-    } catch (e) { /* localStorage 不可用时仅本次放行 */ }
+function populateComplianceLangOptions() {
+    if (!complianceLangSelect) return;
+    while (complianceLangSelect.firstChild) complianceLangSelect.removeChild(complianceLangSelect.firstChild);
+    COMPLIANCE_LANGS.forEach(function (item) {
+        var opt = document.createElement("option");
+        opt.value = item[0];
+        opt.textContent = item[1];
+        complianceLangSelect.appendChild(opt);
+    });
 }
 function renderComplianceCopy(lang) {
-    var copy = COMPLIANCE_COPY[lang] || COMPLIANCE_COPY['zh-CN'];
-    complianceCurrentLang = lang;
+    var copy = COMPLIANCE_COPY[lang] || COMPLIANCE_COPY.en;
+    complianceCurrentLang = COMPLIANCE_COPY[lang] ? lang : "en";
+    var keepScroll = complianceBodyEl ? complianceBodyEl.scrollTop : 0;
+    if (complianceLangSelect) complianceLangSelect.value = complianceCurrentLang;
+    if (complianceLangLabelEl) complianceLangLabelEl.textContent = copy.langLabel;
     setText(complianceTitleEl, copy.title);
     setText(complianceLeadEl, copy.lead);
     setText(complianceFooterEl, copy.footer);
     setText(complianceAcceptEl, copy.accept);
     setText(complianceDeclineEl, copy.decline);
     if (complianceBodyEl) {
-        complianceBodyEl.innerHTML = '';
+        complianceBodyEl.innerHTML = "";
         copy.sections.forEach(function (section) {
-            var box = document.createElement('div');
-            box.className = 'compliance-section';
-            var h = document.createElement('h4');
+            var box = document.createElement("div");
+            box.className = "compliance-section";
+            var h = document.createElement("h4");
             h.textContent = section.h;
-            var p = document.createElement('p');
+            var p = document.createElement("p");
             p.textContent = section.p;
             box.appendChild(h);
             box.appendChild(p);
             complianceBodyEl.appendChild(box);
         });
+        complianceBodyEl.scrollTop = keepScroll;
     }
+    if (complianceModalEl) complianceModalEl.setAttribute("dir", complianceCurrentLang === "ar" ? "rtl" : "ltr");
 }
 function showComplianceModal() {
     if (compliancePromise) return compliancePromise;
-    var lang = detectComplianceLang();
-    renderComplianceCopy(lang);
-    appContainer.style.display = 'none';
+    renderComplianceCopy(detectComplianceLang());
+    appContainer.style.display = "none";
     compliancePromise = new Promise(function (resolve) {
         complianceResolve = resolve;
     });
     openOverlay(complianceOverlayEl);
     setTimeout(function () {
-        if (complianceAcceptEl && complianceOverlayEl.classList.contains('active')) {
+        if (complianceAcceptEl && complianceOverlayEl.classList.contains("active")) {
             try { complianceAcceptEl.focus(); } catch (e) { /* ignore */ }
         }
     }, 60);
@@ -5027,33 +5378,34 @@ function finishCompliance(accepted) {
     closeOverlay(complianceOverlayEl);
     if (resolve) resolve(!!accepted);
 }
-/** 登录校验成功后的入口：未同意 → 弹合规说明并保持 app 隐藏；已同意 → 直接进入 */
+/** v2.4.3：合规同意不再持久化，每次登录（含静默自动登录/刷新）都必须重新手动同意 */
 function ensureComplianceForEntry() {
-    if (hasComplianceConsent()) {
-        appContainer.style.display = 'block';
-        return Promise.resolve(true);
-    }
-    appContainer.style.display = 'none';
+    appContainer.style.display = "none";
     return showComplianceModal().then(function (accepted) {
         if (!accepted) return false;
-        appContainer.style.display = 'block';
+        appContainer.style.display = "block";
         return true;
     });
 }
+populateComplianceLangOptions();
+if (complianceLangSelect) {
+    complianceLangSelect.addEventListener("change", function () {
+        renderComplianceCopy(complianceLangSelect.value);
+    });
+}
 if (complianceAcceptEl) {
-    complianceAcceptEl.addEventListener('click', function () {
-        var copy = COMPLIANCE_COPY[complianceCurrentLang] || COMPLIANCE_COPY['zh-CN'];
-        writeComplianceConsent(complianceCurrentLang);
+    complianceAcceptEl.addEventListener("click", function () {
+        var copy = COMPLIANCE_COPY[complianceCurrentLang] || COMPLIANCE_COPY["zh-CN"];
         finishCompliance(true);
-        toast(copy.acceptedToast || '已同意使用须知，正在进入后台', 'success');
+        toast(copy.acceptedToast || "已同意使用须知，正在进入后台", "success");
     });
 }
 if (complianceDeclineEl) {
-    complianceDeclineEl.addEventListener('click', function () {
-        var copy = COMPLIANCE_COPY[complianceCurrentLang] || COMPLIANCE_COPY['zh-CN'];
+    complianceDeclineEl.addEventListener("click", function () {
+        var copy = COMPLIANCE_COPY[complianceCurrentLang] || COMPLIANCE_COPY["zh-CN"];
         finishCompliance(false);
         logout();
-        toast(copy.declinedToast || '已退出：不同意使用须知无法进入后台', { type: 'warn', duration: 8000 });
+        toast(copy.declinedToast || "已退出：不同意使用须知无法进入后台", { type: "warn", duration: 8000 });
     });
 }
 // 合规弹窗打开时：Esc 不关闭、Tab 限制在弹窗内（在全局快捷键 handler 里优先拦截）
@@ -9158,8 +9510,8 @@ window.openBatchStatus = openBatchStatus;
         loadViewState();
         if (searchInput) searchInput.value = viewState.search || '';
         if (nodeSortSelect) nodeSortSelect.value = viewState.nodeSort || 'code-asc';
-        // 版本号统一为 R5 · v2.4.2
-        setText(appVersionEl, 'R5 · v2.4.2 · 构建 ' + BUILD_DATE + ' · 数据仅保存在本机与你的 Gist');
+        // 版本号统一为 R5 · v2.4.3
+        setText(appVersionEl, 'R5 · v2.4.3 · 构建 ' + BUILD_DATE + ' · 数据仅保存在本机与你的 Gist');
         // v2.3.4：启动时做一次模板几何自检（所有打印项必须在纸张 2mm 安全区内）
         try {
             var geometryIssues = validateAllTemplatesGeometry();
@@ -9202,7 +9554,7 @@ window.openBatchStatus = openBatchStatus;
         }, 4000);
     })();
 
-    console.log('管理后台已加载（ZCFI R5 · v2.4.2：内置预览多列修复 + 品牌字体冻结 + 合规同意弹窗 i18n）');
+    console.log('管理后台已加载（ZCFI R5 · v2.4.3：合规弹窗 20 语言选择器 + RTL + 每次进入重新同意）');
 </script>
 </body>
 </html>

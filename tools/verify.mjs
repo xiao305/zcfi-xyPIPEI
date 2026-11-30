@@ -185,16 +185,19 @@ console.log('== 4. 版本一致性 ==');
 const versionFiles = ['README.md', 'CHANGELOG.md', 'docs/ARCHITECTURE.md', 'docs/RELEASE-CHECKLIST.md'];
 for (const rel of versionFiles) {
     if (!exists(rel)) { bad(`${rel} 不存在`); continue; }
-    check(/2\.4\.2/.test(read(rel)), `${rel} 未提及 v2.4.2`);
+    check(/2\.4\.3/.test(read(rel)), `${rel} 未提及 v2.4.3`);
 }
 check(/2\.4\.0/.test(read('js/core.js')), 'core 未标记 2.4.0');
 {
     const cspMeta = (read('admin.html').match(/Content-Security-Policy" content="([^"]*)"/) || [null, ''])[1];
     check(!/unsafe-eval/.test(cspMeta), 'admin CSP 不应放开 unsafe-eval');
 }
-check(/R5 · v2\.4\.2/.test(read('admin.html')), 'admin 未标记 R5 · v2.4.2');
+check(/R5 · v2\.4\.3/.test(read('admin.html')), 'admin 未标记 R5 · v2.4.3');
 check(/id="compliance-overlay"/.test(read('admin.html')), 'admin 缺少合规免责弹窗');
-check(/zcfi_compliance_consent_v1/.test(read('admin.html')), 'admin 缺少合规同意持久化');
+check(!/zcfi_compliance_consent_v1/.test(read('admin.html')), '合规同意不应写入 localStorage（v2.4.3 已移除）');
+check(/id="compliance-lang"/.test(read('admin.html')), 'admin 缺少合规弹窗语言选择器');
+check(/العربية/.test(read('admin.html')) && /日本語/.test(read('admin.html')), 'admin 合规弹窗缺少热门语言');
+check(/当前工具内语言仅支持简体中文/.test(read('admin.html')), 'admin 语言说明文案未更新');
 check(/navigator\.language/.test(read('admin.html')), 'admin 合规弹窗缺少浏览器语言检测');
 check(/zh-Hant/.test(read('admin.html')), 'admin 合规弹窗缺少繁体文案');
 check(/flex-wrap:\s*wrap/.test(read('admin.html')), 'admin 打印预览缺少多行多列（flex-wrap）');
@@ -202,8 +205,8 @@ check(/\.label-preview-wrap\s*\{[^}]*flex:\s*0 0 auto/.test(read('admin.html')),
 check(/\.brand-logo\s*\{[^}]*font-family:[^}]*!important/.test(read('admin.html')), 'admin 品牌 logo 未冻结 font-family');
 check(/\.brand-logo\s*\{[^}]*font-family:[^}]*!important/.test(read('scan.html')), 'scan 品牌 logo 未冻结 font-family');
 check(/\.brand-logo\s*\{[^}]*font-family:[^}]*!important/.test(read('index.html')), 'index 品牌 logo 未冻结 font-family');
-check(/R3 · v2\.4\.2/.test(read('scan.html')), 'scan 未标记 R3 · v2.4.2');
-check(/\[2\.4\.2\]/.test(read('CHANGELOG.md')), 'CHANGELOG 缺少 [2.4.2] 条目');
+check(/R3 · v2\.4\.3/.test(read('scan.html')), 'scan 未标记 R3 · v2.4.3');
+check(/\[2\.4\.3\]/.test(read('CHANGELOG.md')), 'CHANGELOG 缺少 [2.4.3] 条目');
 
 console.log('== 5. 文件结构与存在性 ==');
 check(!exists('CLodopFuncs.js'), 'CLodopFuncs.js 仍被提交（应删除，运行时加载）');
