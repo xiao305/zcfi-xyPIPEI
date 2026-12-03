@@ -169,6 +169,7 @@
         .courier-yt { background: #bfdbfe; }
         .courier-sto { background: #f3d9c6; }
         .courier-sf { background: #e5e7eb; color: #1e293b; }
+        .courier-db { background: #ede9fe; color: #4c1d95; }
         #associate-mode-bar {
             display: none;
             background: #fef3c7;
@@ -961,7 +962,7 @@
 <div id="app-container" style="display:none;">
     <div class="container">
         <header class="app-header">
-            <h1>智能扫码 <span class="app-version" id="header-version">R3 · v2.4.3</span></h1>
+            <h1>智能扫码 <span class="app-version" id="header-version">R3 · v2.4.4</span></h1>
             <div class="app-header-actions">
                 <button class="icon-btn" id="more-btn" type="button" aria-label="更多" aria-haspopup="menu" aria-expanded="false">更多</button>
             </div>
@@ -1038,7 +1039,7 @@
                 <span class="brand-bar" aria-hidden="true"></span>
                 <span class="brand-txt">出品</span>
             </div>
-            <div class="version" id="footer-version">智能扫码 R3 · v2.4.3</div>
+            <div class="version" id="footer-version">智能扫码 R3 · v2.4.4</div>
             <div>数据仅存于你的 Gist，本页面不向其他服务器发送数据。</div>
         </footer>
     </div>
@@ -1168,7 +1169,7 @@
 <script>
     'use strict';
     /* ============================================================
-     * 智能扫码页（scan.html）R3 · v2.4.3
+     * 智能扫码页（scan.html）R3 · v2.4.4
      * - 数据读写统一走 js/core.js：ZCFI.get 严格读取 / ZCFI.save 并发安全三方合并（R1）
      * - 所有动态 HTML 一律 escapeHtml；备注/链接只按纯文本处理（R1）
      * - 摄像头 idle/starting/scanning/stopping 串行状态机 + 扫码锁 + 2 秒去重（R1）
@@ -1178,49 +1179,27 @@
      * - R3：本地扫码库 + CSP、ZCFI.credentials、错误分类/只读保护、多标签页同步、
      *       逐字段冲突对话框、历史隔离与备份清理、扫码枪缓冲、可访问性、卸载释放摄像头
      * ============================================================ */
-    const SCAN_VERSION = 'R3 · v2.4.3';
+    const SCAN_VERSION = 'R3 · v2.4.4';
     const Z = window.ZCFI;
     if (!Z) {
         console.error('[scan] js/core.js 未加载，数据读写功能不可用');
     }
 
     // ============================================================
-    // 快递识别库
+    // 快递识别（v2.4.4：规则统一放 js/core.js，此处仅做展示映射）
     // ============================================================
-    const COURIER_RULES = [
-        { company: '京东', regex: /^JDX\d{12}$/i },
-        { company: '京东', regex: /^JD[A-Z]{2}\d{11}$/i },
-        { company: '京东', regex: /^JD[A-Z]{3}\d{10}$/i },
-        { company: '京东', regex: /^JD\d{13}$/i },
-        { company: '极兔', regex: /^JT\d{13}$/i },
-        { company: '申通(7734)', regex: /^7734\d{11}$/ },
-        { company: '申通(7720)', regex: /^7720\d{11}$/ },
-        { company: '申通', regex: /^77\d{13}$/ },
-        { company: '韵达(434)', regex: /^434\d{12}$/ },
-        { company: '韵达(435)', regex: /^435\d{12}$/ },
-        { company: '韵达', regex: /^43\d{13}$/ },
-        { company: '中通', regex: /^790\d{11}$/ },
-        { company: '圆通', regex: /^YT\d{13}$/i },
-        { company: '顺丰', regex: /^SF\d{13}$/i },
-        { company: '邮政', regex: /^9\d{12}$/ },
-        { company: 'EMS', regex: /^1\d{12}$/ }
-    ];
-
-    const COMPANY_COLOR_MAP = {
-        '极兔': 'courier-jt',
-        '京东': 'courier-jd',
-        '韵达': 'courier-yd',
-        '韵达(434)': 'courier-yd',
-        '韵达(435)': 'courier-yd',
-        '邮政': 'courier-yz',
-        'EMS': 'courier-ems',
-        '中通': 'courier-zto',
-        '圆通': 'courier-yt',
-        '申通': 'courier-sto',
-        '申通(7734)': 'courier-sto',
-        '申通(7720)': 'courier-sto',
-        '顺丰': 'courier-sf'
-    };
+    function courierColorClass(company) {
+        var name = String(company || '');
+        if (/京东/.test(name)) return 'courier-jd';
+        if (/顺丰/.test(name)) return 'courier-sf';
+        if (/圆通/.test(name)) return 'courier-yt';
+        if (/申通/.test(name)) return 'courier-sto';
+        if (/中通/.test(name)) return 'courier-zto';
+        if (/韵达/.test(name)) return 'courier-yd';
+        if (/极兔/.test(name)) return 'courier-jt';
+        if (/德邦/.test(name)) return 'courier-db';
+        return '';
+    }
 
     // 关联类型 / 匹配字段的中文映射
     const TYPE_LABELS = { tracking: '快递单号', order: '订单号', link: '链接' };
@@ -1541,20 +1520,16 @@
     }
 
     function detectCourier(text) {
-        const normalized = Z ? Z.normalizeCode(text) : String(text || '').trim();
-        for (let i = 0; i < COURIER_RULES.length; i += 1) {
-            if (COURIER_RULES[i].regex.test(normalized)) {
-                return { matched: true, company: COURIER_RULES[i].company };
-            }
-        }
-        return { matched: false };
+        if (Z && typeof Z.detectCourier === 'function') return Z.detectCourier(text);
+        return { matched: false, company: '', channel: '' };
     }
 
     function getCourierTagHtml(trackingNumber) {
         const courier = detectCourier(trackingNumber);
         if (!courier.matched) return '';
-        const colorClass = COMPANY_COLOR_MAP[courier.company] || '';
-        return '<span class="courier-tag ' + esc(colorClass) + '">' + esc(courier.company) + '</span>';
+        const colorClass = courierColorClass(courier.company);
+        const title = courier.company + ' · ' + (courier.channel || '');
+        return '<span class="courier-tag ' + esc(colorClass) + '" title="' + esc(title) + '">' + esc(courier.company) + '</span>';
     }
 
     function formatMatchField(field) {
@@ -4878,7 +4853,7 @@
         }
     })();
 
-    console.log('智能扫码页面已加载（R3 · v2.4.3：品牌字体冻结 + 合单分组视图 + 展开/收起动画）');
+    console.log('智能扫码页面已加载（R3 · v2.4.4：core 统一快递识别 + 详情快递渠道提示）');
 </script>
 </body>
 </html>

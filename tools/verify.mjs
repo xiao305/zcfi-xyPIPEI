@@ -111,7 +111,7 @@ const requirements = [
     ['scan.html', /Content-Security-Policy/, 'scan 缺少 CSP meta'],
     ['scan.html', /js\/vendor\/html5-qrcode\.min\.js/, 'scan 未使用本地扫码库'],
     ['index.html', /Content-Security-Policy/, 'index 缺少 CSP meta'],
-    ['js/core.js', /VERSION = '2\.4\.0'/, 'core 版本不是 2.4.0'],
+    ['js/core.js', /VERSION = '2\.4\.1'/, 'core 版本不是 2.4.1'],
     ['js/core.js', /cache = 'no-store'/, 'core 未禁用 HTTP 缓存'],
     ['js/core.js', /credentials/, 'core 缺少 credentials 统一凭据'],
     ['js/core.js', /SCHEMA_VERSION/, 'core 缺少 schemaVersion'],
@@ -185,14 +185,14 @@ console.log('== 4. 版本一致性 ==');
 const versionFiles = ['README.md', 'CHANGELOG.md', 'docs/ARCHITECTURE.md', 'docs/RELEASE-CHECKLIST.md'];
 for (const rel of versionFiles) {
     if (!exists(rel)) { bad(`${rel} 不存在`); continue; }
-    check(/2\.4\.3/.test(read(rel)), `${rel} 未提及 v2.4.3`);
+    check(/2\.4\.4/.test(read(rel)), `${rel} 未提及 v2.4.4`);
 }
-check(/2\.4\.0/.test(read('js/core.js')), 'core 未标记 2.4.0');
+check(/2\.4\.1/.test(read('js/core.js')), 'core 未标记 2.4.1');
 {
     const cspMeta = (read('admin.html').match(/Content-Security-Policy" content="([^"]*)"/) || [null, ''])[1];
     check(!/unsafe-eval/.test(cspMeta), 'admin CSP 不应放开 unsafe-eval');
 }
-check(/R5 · v2\.4\.3/.test(read('admin.html')), 'admin 未标记 R5 · v2.4.3');
+check(/R5 · v2\.4\.4/.test(read('admin.html')), 'admin 未标记 R5 · v2.4.4');
 check(/id="compliance-overlay"/.test(read('admin.html')), 'admin 缺少合规免责弹窗');
 check(!/zcfi_compliance_consent_v1/.test(read('admin.html')), '合规同意不应写入 localStorage（v2.4.3 已移除）');
 check(/id="compliance-lang"/.test(read('admin.html')), 'admin 缺少合规弹窗语言选择器');
@@ -205,8 +205,14 @@ check(/\.label-preview-wrap\s*\{[^}]*flex:\s*0 0 auto/.test(read('admin.html')),
 check(/\.brand-logo\s*\{[^}]*font-family:[^}]*!important/.test(read('admin.html')), 'admin 品牌 logo 未冻结 font-family');
 check(/\.brand-logo\s*\{[^}]*font-family:[^}]*!important/.test(read('scan.html')), 'scan 品牌 logo 未冻结 font-family');
 check(/\.brand-logo\s*\{[^}]*font-family:[^}]*!important/.test(read('index.html')), 'index 品牌 logo 未冻结 font-family');
-check(/R3 · v2\.4\.3/.test(read('scan.html')), 'scan 未标记 R3 · v2.4.3');
-check(/\[2\.4\.3\]/.test(read('CHANGELOG.md')), 'CHANGELOG 缺少 [2.4.3] 条目');
+check(/R3 · v2\.4\.4/.test(read('scan.html')), 'scan 未标记 R3 · v2.4.4');
+check(/COURIER_RULES/.test(read('js/core.js')), 'core 缺少快递识别规则');
+check(/function detectCourier/.test(read('js/core.js')), 'core 缺少 detectCourier');
+check(/detectCourier: detectCourier/.test(read('js/core.js')), 'core 未导出 detectCourier');
+check(/courier-tag/.test(read('admin.html')), 'admin 缺少快递徽标');
+check(/modal-item-courier-hint/.test(read('admin.html')), 'admin 缺少库存快递实时提示');
+check(/Z\.detectCourier/.test(read('scan.html')), 'scan 未使用 core 快递识别');
+check(/\[2\.4\.4\]/.test(read('CHANGELOG.md')), 'CHANGELOG 缺少 [2.4.4] 条目');
 
 console.log('== 5. 文件结构与存在性 ==');
 check(!exists('CLodopFuncs.js'), 'CLodopFuncs.js 仍被提交（应删除，运行时加载）');

@@ -1823,6 +1823,33 @@
             padding: 1px 7px;
             white-space: nowrap;
         }
+        /* v2.4.4：快递公司轻量徽标 + 编辑弹窗识别提示 */
+        .courier-tag {
+            display: inline-block;
+            padding: 1px 7px;
+            border-radius: 10px;
+            font-size: 11px;
+            margin-left: 6px;
+            color: #1e293b;
+            white-space: nowrap;
+            vertical-align: middle;
+        }
+        .courier-jt { background: #fee2e2; }
+        .courier-jd { background: #fee2e2; }
+        .courier-yd { background: #ffedd5; }
+        .courier-yz { background: #dcfce7; }
+        .courier-ems { background: #dbeafe; }
+        .courier-zto { background: #dbeafe; }
+        .courier-yt { background: #bfdbfe; }
+        .courier-sto { background: #f3d9c6; }
+        .courier-sf { background: #e5e7eb; color: #1e293b; }
+        .courier-db { background: #ede9fe; color: #4c1d95; }
+        .courier-hint {
+            display: none;
+            font-size: 12px;
+            color: #64748b;
+            margin-top: 4px;
+        }
 
         /* ===== 页脚 ===== */
         .app-footer {
@@ -2196,6 +2223,7 @@
             <input type="number" id="modal-node-cost" step="0.01" min="0" />
             <label for="modal-node-tracking">快递单号</label>
             <input type="text" id="modal-node-tracking" />
+            <div class="courier-hint" id="modal-node-courier-hint"></div>
             <label for="modal-node-order">订单号</label>
             <input type="text" id="modal-node-order" placeholder="订单编号" />
         </div>
@@ -2236,6 +2264,7 @@
         <input type="number" id="modal-item-cost" step="0.01" min="0" />
         <label for="modal-item-tracking">快递单号</label>
         <input type="text" id="modal-item-tracking" />
+        <div class="courier-hint" id="modal-item-courier-hint"></div>
         <label for="modal-item-order">订单号</label>
         <input type="text" id="modal-item-order" placeholder="订单编号" />
         <label for="modal-item-status">状态</label>
@@ -2825,6 +2854,7 @@ var modalNodeUnified = $('modal-node-unified');
 var modalNodeStatus = $('modal-node-status');
 var modalNodeCost = $('modal-node-cost');
 var modalNodeTracking = $('modal-node-tracking');
+var modalNodeCourierHint = $('modal-node-courier-hint');
 var modalNodeOrder = $('modal-node-order');
 var modalNodeQrlinks = $('modal-node-qrlinks');
 var modalNodeRemark = $('modal-node-remark');
@@ -2849,6 +2879,7 @@ var modalItemCode = $('modal-item-code');
 var modalItemName = $('modal-item-name');
 var modalItemCost = $('modal-item-cost');
 var modalItemTracking = $('modal-item-tracking');
+var modalItemCourierHint = $('modal-item-courier-hint');
 var modalItemOrder = $('modal-item-order');
 var modalItemStatus = $('modal-item-status');
 var modalItemQrlinks = $('modal-item-qrlinks');
@@ -5749,6 +5780,42 @@ function itemMatchesTerm(item, term) {
     return false;
 }
 
+/** v2.4.4：快递识别展示（规则统一在 js/core.js，ZCFI.detectCourier） */
+function courierInfoOf(text) {
+    if (!text || !Z || typeof Z.detectCourier !== 'function') return null;
+    var info = Z.detectCourier(text);
+    return info && info.matched ? info : null;
+}
+function courierColorClass(company) {
+    var name = String(company || '');
+    if (/京东/.test(name)) return 'courier-jd';
+    if (/顺丰/.test(name)) return 'courier-sf';
+    if (/圆通/.test(name)) return 'courier-yt';
+    if (/申通/.test(name)) return 'courier-sto';
+    if (/中通/.test(name)) return 'courier-zto';
+    if (/韵达/.test(name)) return 'courier-yd';
+    if (/极兔/.test(name)) return 'courier-jt';
+    if (/德邦/.test(name)) return 'courier-db';
+    return '';
+}
+function courierTagHtml(trackingNumber) {
+    var info = courierInfoOf(trackingNumber);
+    if (!info) return '';
+    return ' <span class="courier-tag ' + courierColorClass(info.company) + '" title="'
+        + esc(info.company + ' · ' + info.channel) + '">' + esc(info.company) + '</span>';
+}
+function updateCourierHint(el, text) {
+    if (!el) return;
+    var info = courierInfoOf(text);
+    if (!info) {
+        el.textContent = '';
+        el.style.display = 'none';
+        return;
+    }
+    el.textContent = '识别为：' + info.company + ' · ' + info.channel;
+    el.style.display = 'block';
+}
+
 /** v2.4.0：单号后的合单计数徽标（同包裹/同订单 ≥2 件才显示，点击打开合单视图） */
 function buildMergeBadgeHtml(field, value, mergeIndex) {
     if (!value) return '';
@@ -5787,7 +5854,7 @@ function buildItemRowHtml(code, item, term, mergeIndex) {
         + '<td>' + highlightText(itemCode, term) + '</td>'
         + '<td>' + highlightText(item.name || '', term) + '</td>'
         + '<td>' + costText + '</td>'
-        + '<td>' + highlightText(item.trackingNumber || '', term) + buildMergeBadgeHtml('trackingNumber', item.trackingNumber, mergeIndex) + '</td>'
+        + '<td>' + highlightText(item.trackingNumber || '', term) + courierTagHtml(item.trackingNumber) + buildMergeBadgeHtml('trackingNumber', item.trackingNumber, mergeIndex) + '</td>'
         + '<td>' + highlightText(item.orderNumber || '', term) + buildMergeBadgeHtml('orderNumber', item.orderNumber, mergeIndex) + '</td>'
         + '<td><span class="status-badge ' + Z.statusClass(itemStatus) + '">' + esc(itemStatus) + '</span></td>'
         + '<td class="item-remark">' + (remarkHtml || '') + '</td>'
@@ -6009,7 +6076,7 @@ function renderMergePackageView(index, term) {
                 mergeItemsHtml(loose, itemTerm));
         }
         parts.push(mergeSectionHtml('pkg:' + group.key,
-            '<span class="merge-label"><span class="merge-prefix">包裹 </span>' + highlightText(group.label, term) + '</span>'
+            '<span class="merge-label"><span class="merge-prefix">包裹 </span>' + highlightText(group.label, term) + (typeof courierTagHtml === 'function' ? courierTagHtml(group.label) : '') + '</span>'
             + '<span class="merge-count">共 ' + group.count + ' 件</span>'
             + (group.crossOrder
                 ? '<span class="merge-tag">跨订单合包</span>'
@@ -6881,6 +6948,7 @@ function openNodeModal(mode, code, parentCode) {
     }
     updateNodeCodeUI();
     updateUnifiedFieldsUI();
+    updateCourierHint(modalNodeCourierHint, modalNodeTracking.value);
     openOverlay(modalNodeOverlay);
     resetSaveButton(modalNodeSave, nodeSaveStatus);
     setTimeout(function () { modalNodeName.focus(); }, 30);
@@ -7109,6 +7177,7 @@ function openItemModal(mode, parentCode, itemCode) {
         fillStatusSelect(modalItemStatus, item.status);
     }
     updateItemCodeUI();
+    updateCourierHint(modalItemCourierHint, modalItemTracking.value);
     openOverlay(modalItemOverlay);
     resetSaveButton(modalItemSave, itemSaveStatus);
     setTimeout(function () { modalItemName.focus(); }, 30);
@@ -7682,6 +7751,13 @@ modalItemCodeCustom.addEventListener('change', function () {
 });
 // 类目条码开关：切换时隐藏/显示成本、快递单号、订单号与状态下拉
 if (modalNodeUnified) modalNodeUnified.addEventListener('change', updateUnifiedFieldsUI);
+// v2.4.4：快递单号输入时实时显示识别结果（规则来自 ZCFI.detectCourier）
+if (modalItemTracking) modalItemTracking.addEventListener('input', function () {
+    updateCourierHint(modalItemCourierHint, modalItemTracking.value);
+});
+if (modalNodeTracking) modalNodeTracking.addEventListener('input', function () {
+    updateCourierHint(modalNodeCourierHint, modalNodeTracking.value);
+});
 
 // 通用确认弹窗
 confirmCancel.addEventListener('click', cancelConfirm);
@@ -9510,8 +9586,8 @@ window.openBatchStatus = openBatchStatus;
         loadViewState();
         if (searchInput) searchInput.value = viewState.search || '';
         if (nodeSortSelect) nodeSortSelect.value = viewState.nodeSort || 'code-asc';
-        // 版本号统一为 R5 · v2.4.3
-        setText(appVersionEl, 'R5 · v2.4.3 · 构建 ' + BUILD_DATE + ' · 数据仅保存在本机与你的 Gist');
+        // 版本号统一为 R5 · v2.4.4
+        setText(appVersionEl, 'R5 · v2.4.4 · 构建 ' + BUILD_DATE + ' · 数据仅保存在本机与你的 Gist');
         // v2.3.4：启动时做一次模板几何自检（所有打印项必须在纸张 2mm 安全区内）
         try {
             var geometryIssues = validateAllTemplatesGeometry();
@@ -9554,7 +9630,7 @@ window.openBatchStatus = openBatchStatus;
         }, 4000);
     })();
 
-    console.log('管理后台已加载（ZCFI R5 · v2.4.3：合规弹窗 20 语言选择器 + RTL + 每次进入重新同意）');
+    console.log('管理后台已加载（ZCFI R5 · v2.4.4：快递识别统一入口 + 库存/编辑/合单快递徽标）');
 </script>
 </body>
 </html>

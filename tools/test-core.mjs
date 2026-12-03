@@ -73,7 +73,7 @@ function resp(data, status = 200, headers = {}) {
 {
     const ctx = createCtx(mkFetch(async () => resp({})));
     const Z = ctx.ZCFI;
-    eq(Z.VERSION, '2.4.0', 'VERSION = 2.4.0');
+    eq(Z.VERSION, '2.4.1', 'VERSION = 2.4.1');
     eq(Z.SCHEMA_VERSION, 1, 'SCHEMA_VERSION = 1');
 
     const nested = Z.findNodeEntry(FIXTURE.products, 'A001/B001/001');
@@ -329,6 +329,70 @@ function resp(data, status = 200, headers = {}) {
     eq(index2.trackingByKey['SF456'].count, 2, '合单：恢复后自动回到原包裹 SF456');
     eq(Z.groupKeyOf(' ab 12 '), 'AB12', '合单：groupKeyOf 去空白转大写');
     eq(Z.groupKeyOf(''), '', '合单：groupKeyOf 空值返回空串');
+}
+
+// 8. 快递识别（core 单一出口 detectCourier，v2.4.1）
+{
+    const ctx = createCtx(mkFetch(async () => resp({})));
+    const Z = ctx.ZCFI;
+    const detect = (s) => Z.detectCourier(s);
+    eq(detect('JDB123456').company, '京东物流', '快递：京东物流');
+    eq(detect('JDB123456').channel, '大件/仓储/车队', '快递：京东物流渠道');
+    eq(detect('JDX1234567890123').company, '京东快递', '快递：京东快递C网公司');
+    eq(detect('JDX1234567890123').channel, '个人寄件(C网)', '快递：京东快递C网渠道');
+    eq(detect('JDV987654').channel, '商家寄件(B网)', '快递：京东快递B网');
+    eq(detect('JD1234567890123').channel, '京东自营', '快递：京东自营');
+    eq(detect('JDAB123456789').channel, '标准快递', '快递：京东标准快递');
+    eq(detect('SF6507123456').company, '顺丰同城', '快递：顺丰同城');
+    eq(detect('12345678901234567').channel, '同城急送', '快递：顺丰同城17位纯数字');
+    eq(detect('067123456789').company, '顺丰快运', '快递：顺丰快运');
+    eq(detect('156123456789').company, '顺丰冷运', '快递：顺丰冷运');
+    eq(detect('SF70012ABC').company, '顺丰医药', '快递：顺丰医药');
+    eq(detect('SF100123').company, '顺丰国际', '快递：顺丰国际');
+    eq(detect('SF123456789012').channel, '标快/特快', '快递：顺丰速运');
+    eq(detect('YT7123456').channel, '菜鸟', '快递：圆通菜鸟');
+    eq(detect('YT8123456').channel, '拼多多', '快递：圆通拼多多');
+    eq(detect('YT1123456').channel, '抖音', '快递：圆通抖音');
+    eq(detect('YT3123456').channel, '京东', '快递：圆通京东');
+    eq(detect('880012345678901234').channel, '菜鸟(老版)', '快递：圆通老版');
+    eq(detect('YT4123456').channel, '通用', '快递：圆通通用');
+    eq(detect('77021234567890').channel, '抖音', '快递：申通抖音');
+    eq(detect('7731234567890').channel, '拼多多', '快递：申通拼多多');
+    eq(detect('7761234567890').channel, '快手', '快递：申通快手');
+    eq(detect('7721234567890').channel, '菜鸟', '快递：申通菜鸟');
+    eq(detect('7712345678901').channel, '通用', '快递：申通通用');
+    eq(detect('268123456789').channel, '老版散单', '快递：申通老版散单');
+    eq(detect('800123456789').company, '中通冷链', '快递：中通冷链');
+    eq(detect('201612345678').company, '中通快运', '快递：中通快运');
+    eq(detect('76412345678901').channel, '抖音', '快递：中通抖音');
+    eq(detect('78812345678901').channel, '菜鸟', '快递：中通菜鸟');
+    eq(detect('78412345678901').channel, '拼多多', '快递：中通拼多多');
+    eq(detect('75612345678901').channel, '京东', '快递：中通京东');
+    eq(detect('74112345678901').channel, '通用', '快递：中通通用');
+    eq(detect('641234567890').channel, '散单', '快递：中通散单');
+    eq(detect('123456789').company, '韵达快运', '快递：韵达快运9位');
+    eq(detect('3181234567890').channel, '抖音', '快递：韵达抖音');
+    eq(detect('3191234567890').channel, '快手', '快递：韵达快手');
+    eq(detect('3412345678901').channel, '京东', '快递：韵达京东');
+    eq(detect('4612345678901').channel, '拼多多', '快递：韵达拼多多');
+    eq(detect('3712345678901').channel, '菜鸟', '快递：韵达菜鸟');
+    eq(detect('3201234567890').channel, '抖音(实测)', '快递：韵达抖音实测');
+    eq(detect('4631234567890').channel, '拼多多', '快递：韵达实测号段命中拼多多');
+    eq(detect('4341234567890').channel, '菜鸟', '快递：韵达实测号段命中菜鸟');
+    eq(detect('7612345678901').channel, '通用', '快递：韵达通用');
+    eq(detect('JT5123456789012').channel, '拼多多', '快递：极兔拼多多');
+    eq(detect('JT3123456789012').channel, '菜鸟', '快递：极兔菜鸟');
+    eq(detect('JT4123456789012').channel, '京东', '快递：极兔京东');
+    eq(detect('JT2123456789012').channel, '抖音', '快递：极兔抖音');
+    eq(detect('JT1234567890123').channel, '通用', '快递：极兔通用');
+    eq(detect('DPL123456789012').company, '德邦物流', '快递：德邦物流');
+    eq(detect('DPK999123').company, '德邦快递', '快递：德邦快递');
+    eq(detect('DPK28').channel, '零担/大件', '快递：德邦DPK28归物流');
+    eq(detect('').matched, false, '快递：空字符串不匹配');
+    eq(detect('   ').matched, false, '快递：空白不匹配');
+    eq(detect('HELLO123').matched, false, '快递：随机串不匹配');
+    eq(detect(null).company, '', '快递：null 返回空公司');
+    eq(detect(' JDX1234567890123 ').company, '京东快递', '快递：前后空白被归一');
 }
 
 const failed = results.filter((r) => !r.ok);
