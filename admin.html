@@ -9586,8 +9586,8 @@ window.openBatchStatus = openBatchStatus;
         loadViewState();
         if (searchInput) searchInput.value = viewState.search || '';
         if (nodeSortSelect) nodeSortSelect.value = viewState.nodeSort || 'code-asc';
-        // 版本号统一为 R5 · v2.4.4
-        setText(appVersionEl, 'R5 · v2.4.4 · 构建 ' + BUILD_DATE + ' · 数据仅保存在本机与你的 Gist');
+        // 版本号统一为 R5 · v2.4.5
+        setText(appVersionEl, 'R5 · v2.4.5 · 构建 ' + BUILD_DATE + ' · 数据仅保存在本机与你的 Gist');
         // v2.3.4：启动时做一次模板几何自检（所有打印项必须在纸张 2mm 安全区内）
         try {
             var geometryIssues = validateAllTemplatesGeometry();
@@ -9630,7 +9630,7 @@ window.openBatchStatus = openBatchStatus;
         }, 4000);
     })();
 
-    console.log('管理后台已加载（ZCFI R5 · v2.4.4：快递识别统一入口 + 库存/编辑/合单快递徽标）');
+    console.log('管理后台已加载（ZCFI R5 · v2.4.5：快递识别统一入口 + 库存/编辑/合单快递徽标）');
 </script>
 </body>
 </html>

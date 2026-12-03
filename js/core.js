@@ -30,7 +30,7 @@
 (function (global) {
     'use strict';
 
-    var VERSION = '2.4.1';
+    var VERSION = '2.4.2';
     /** 数据文件结构版本；根级 schemaVersion 缺失视为 0/未标记，保存时补写当前版本 */
     var SCHEMA_VERSION = 1;
     var API_ROOT = 'https://api.github.com';
@@ -1497,71 +1497,92 @@
      * 规则顺序即优先级，正则/公司/渠道文案与线上既有规则保持一致。
      * ============================================================ */
     var COURIER_RULES = [
+        // ==================== 德邦 ====================
+        { company: '德邦物流', channel: '零担/大件', regex: /^(DPK28|DPK35|DPL\d{12}|DPZ\d{12})$/i },
+        { company: '德邦物流', channel: '零担/大件', regex: /^[1289]\d{7,9}$/ },
+        { company: '德邦快递', channel: '小件', regex: /^(?!DPK28|DPK35)DPK\d+$/i },
+
         // ==================== 京东 ====================
-        { company: '京东物流', channel: '大件/仓储/车队', regex: /^(JDB|JDC|JDG|JDLD|JDR|JDLA|JDZ|JDKA|JDKY|JDRT[1-3]|JDE|JDU|JDM|JDQ|JDL|ESL)[A-Z0-9]*$/i },
-        { company: '京东快递', channel: '个人寄件(C网)', regex: /^JDX[A-Z0-9]*$/i },
-        { company: '京东快递', channel: '商家寄件(B网)', regex: /^JDV[A-Z0-9]*$/i },
+        { company: '京东物流', channel: '大件/仓储/车队', regex: /^(JDB|JDC|JDG|JDLD|JDR|JDLA|JDZ|JDKA|JDKY|JDRT[1-3]|JDE|JDU|JDM|JDQ|JDL|ESL)[A-Z0-9]{11,13}$/i },
+        { company: '京东快递', channel: '个人寄件(C网)', regex: /^JDX[A-Z0-9]{12}$/i },
+        { company: '京东快递', channel: '商家寄件(B网)', regex: /^JDV[A-Z0-9]{12}$/i },
         { company: '京东快递', channel: '京东自营', regex: /^JD\d{13}$/i },
-        { company: '京东快递', channel: '标准快递', regex: /^JD[A-Z0-9]{11,14}$/i },
+        { company: '京东快递', channel: '标准快递', regex: /^JD[A-Z0-9]{13}$/i },
+
         // ==================== 顺丰 ====================
-        { company: '顺丰同城', channel: '同城急送', regex: /^(SF6507|SF6508|SF6509|508|509)\d+$/i },
-        { company: '顺丰同城', channel: '同城急送', regex: /^\d{17}$|^\d{19}$/ },
-        { company: '顺丰快运', channel: '快运大件', regex: /^(067|1620|172|4860|785|7850|8630)\d{9}$/ },
-        { company: '顺丰快运', channel: '快运大件', regex: /^(SF124|SF20[0-9]|SF210|SF224|SF7000[2-4]|SF70009|SF70018|SF70020|SKY7001)[A-Z0-9]*$/i },
+        { company: '顺丰同城', channel: '同城急送', regex: /^(SF650[789]|50[89])\d+$/i },
+        { company: '顺丰同城', channel: '同城急送', regex: /^(\d{17}|\d{19})$/ },
+        { company: '顺丰快运', channel: '快运大件', regex: /^(067|172|785)\d{9}$/ },
+        { company: '顺丰快运', channel: '快运大件', regex: /^(1620|4860|7850|8630)\d{8}$/ },
+        { company: '顺丰快运', channel: '快运大件', regex: /^(SF124|SF20[0-9]|SF210|SF224)\d{10}$/i },
+        { company: '顺丰快运', channel: '快运大件', regex: /^(SF7000[2-4]|SF70009|SF70018|SF70020|SKY7001)\d{8}$/i },
         { company: '顺丰冷运', channel: '冷运', regex: /^(156|157|158|181|276|277|484|520|893|894|895|956|978)\d{9}$/ },
-        { company: '顺丰冷运', channel: '冷运', regex: /^(SF70010|SF70011|SF70014)[A-Z0-9]*$/i },
-        { company: '顺丰医药', channel: '医药', regex: /^(SF70012|SF70013)[A-Z0-9]*$/i },
+        { company: '顺丰冷运', channel: '冷运', regex: /^(SF70010|SF70011|SF70014)\d{8}$/i },
+        { company: '顺丰医药', channel: '医药', regex: /^(SF70012|SF70013)\d{8}$/i },
         { company: '顺丰国际', channel: '国际件', regex: /^(030|089|325|460|959|994)\d{9}$/ },
-        { company: '顺丰国际', channel: '国际件', regex: /^(SF100|SF604[12]|SF614[1-3]|SF7000[5-7]|SF72000)[A-Z0-9]*$/i },
+        { company: '顺丰国际', channel: '国际件', regex: /^(SF100)\d{10}$/i },
+        { company: '顺丰国际', channel: '国际件', regex: /^(SF604[12]|SF614[1-3])\d{9}$/i },
+        { company: '顺丰国际', channel: '国际件', regex: /^(SF7000[5-7]|SF72000)\d{8}$/i },
         { company: '顺丰速运', channel: '标快/特快', regex: /^SF\d{12}$/i },
+
         // ==================== 圆通 ====================
-        { company: '圆通', channel: '国际/承诺达', regex: /^(YTG|B|99)\d+$/i },
-        { company: '圆通', channel: '菜鸟', regex: /^YT7\d+$/i },
-        { company: '圆通', channel: '拼多多', regex: /^YT8\d+$/i },
-        { company: '圆通', channel: '抖音', regex: /^YT1\d+$/i },
-        { company: '圆通', channel: '京东', regex: /^YT3\d+$/i },
+        { company: '圆通', channel: '国际/承诺达', regex: /^YTG\d{11,12}$/i },
+        { company: '圆通', channel: '国际/承诺达', regex: /^(B\d{13,14}|99\d{12,13})$/i },
+        { company: '圆通', channel: '菜鸟(高概率)', regex: /^YT7\d{11,12}$/i },
+        { company: '圆通', channel: '拼多多(高概率)', regex: /^YT8\d{11,12}$/i },
+        { company: '圆通', channel: '抖音(高概率)', regex: /^YT1\d{11,12}$/i },
+        { company: '圆通', channel: '京东(高概率)', regex: /^YT3\d{11,12}$/i },
         { company: '圆通', channel: '菜鸟(老版)', regex: /^8800\d{14}$/ },
-        { company: '圆通', channel: '通用', regex: /^YT\d+$/i },
+        { company: '圆通', channel: '通用', regex: /^YT\d{11,13}$/i },
+
         // ==================== 申通 ====================
         { company: '申通', channel: '老版STO', regex: /^STO\d{12}$/i },
-        { company: '申通', channel: '抖音', regex: /^77(0[2-9])\d{10}$/ },
-        { company: '申通', channel: '拼多多', regex: /^77[35]\d{10,12}$/ },
-        { company: '申通', channel: '快手', regex: /^776\d{10,12}$/ },
-        { company: '申通', channel: '菜鸟', regex: /^772\d{10,12}$/ },
-        { company: '申通', channel: '通用', regex: /^(77|88|780|789)\d{10,13}$/ },
-        { company: '申通', channel: '老版散单', regex: /^(268|368|58)\d{9}$/ },
+        { company: '申通', channel: '抖音(高概率)', regex: /^770[2-9]\d{10}$/ },
+        { company: '申通', channel: '拼多多(高概率)', regex: /^77[35]\d{10,12}$/ },
+        { company: '申通', channel: '快手(高概率)', regex: /^776\d{10,12}$/ },
+        { company: '申通', channel: '菜鸟(高概率)', regex: /^772\d{10,12}$/ },
+        { company: '申通', channel: '通用', regex: /^(77|88)\d{11,13}$/ },
+        { company: '申通', channel: '通用', regex: /^(780|789)\d{10,12}$/ },
+        { company: '申通', channel: '老版散单', regex: /^(268|368)\d{9}$/ },
+        { company: '申通', channel: '老版散单', regex: /^58\d{10}$/ },
+
         // ==================== 中通 ====================
         { company: '中通冷链', channel: '冷链', regex: /^800\d{9}$/ },
         { company: '中通冷链', channel: '冷链', regex: /^202\d{17}$/ },
         { company: '中通冷链', channel: '冷链', regex: /^Z\d{20}$/i },
         { company: '中通快运', channel: '快运', regex: /^(2016|2020|2021|3001|3002|3100|3200|3300|3900)\d{8}$/ },
-        { company: '中通', channel: '抖音', regex: /^764\d{11}$/ },
-        { company: '中通', channel: '菜鸟', regex: /^788\d{11}$/ },
-        { company: '中通', channel: '拼多多', regex: /^784\d{11}$/ },
-        { company: '中通', channel: '京东', regex: /^756\d{11}$/ },
+        { company: '中通', channel: '抖音(高概率)', regex: /^764\d{11}$/ },
+        { company: '中通', channel: '菜鸟(高概率)', regex: /^788\d{11}$/ },
+        { company: '中通', channel: '拼多多(高概率)', regex: /^784\d{11}$/ },
+        { company: '中通', channel: '京东(高概率)', regex: /^756\d{11}$/ },
         { company: '中通', channel: '通用', regex: /^(741|753|754|755|782|731|732|733|734|771|781|752|777|790)\d{11}$/ },
         { company: '中通', channel: '散单', regex: /^64\d{10}$/ },
+
         // ==================== 韵达 ====================
         { company: '韵达快运', channel: '快运', regex: /^\d{9}$/ },
         { company: '韵达', channel: '抖音', regex: /^318\d{10,12}$/ },
         { company: '韵达', channel: '快手', regex: /^319\d{10,12}$/ },
-        { company: '韵达', channel: '京东', regex: /^(34|35|42)\d{10,12}$/ },
-        { company: '韵达', channel: '拼多多', regex: /^46\d{10,12}$/ },
-        { company: '韵达', channel: '菜鸟', regex: /^(37|38|39|43)\d{10,12}$/ },
+        { company: '韵达', channel: 'COD', regex: /^600\d{10,12}$/ },
+        { company: '韵达', channel: '京东', regex: /^(34|35|42)\d{11,13}$/ },
+        { company: '韵达', channel: '拼多多', regex: /^46\d{11,13}$/ },
+        { company: '韵达', channel: '菜鸟', regex: /^(37|38|39|43)\d{11,13}$/ },
+        { company: '韵达', channel: '国际出口', regex: /^76\d{11,13}$/ },
+        { company: '韵达', channel: '国际进口', regex: /^77\d{11,13}$/ },
+        { company: '韵达', channel: '到付', regex: /^(80|85)\d{11,13}$/ },
+        { company: '韵达', channel: '回单', regex: /^66\d{11,13}$/ },
         { company: '韵达', channel: '抖音(实测)', regex: /^320\d{10,12}$/ },
         { company: '韵达', channel: '拼多多(实测)', regex: /^463\d{10,12}$/ },
-        { company: '韵达', channel: '菜鸟(实测)', regex: /^434\d{10,12}$/ },
-        { company: '韵达', channel: '通用', regex: /^(76|77|600|80|85|66|31[0-7]|32|33|[1259])\d{10,13}$/ },
+        { company: '韵达', channel: '菜鸟(实测)', regex: /^434\d{11,13}$/ },
+        { company: '韵达', channel: '通用池', regex: /^31[0-7]\d{10,12}$/ },
+        { company: '韵达', channel: '通用池', regex: /^(32|33)\d{11,13}$/ },
+        { company: '韵达', channel: '散单/大客户', regex: /^[1259]\d{12,14}$/ },
+
         // ==================== 极兔 ====================
-        { company: '极兔', channel: '拼多多', regex: /^JT5\d{12}$/i },
-        { company: '极兔', channel: '菜鸟', regex: /^JT3\d{12}$/i },
-        { company: '极兔', channel: '京东', regex: /^JT4\d{12}$/i },
-        { company: '极兔', channel: '抖音', regex: /^JT2\d{12}$/i },
-        { company: '极兔', channel: '通用', regex: /^JT\d{13}$/i },
-        // ==================== 德邦 ====================
-        { company: '德邦物流', channel: '零担/大件', regex: /^(DPK28|DPK35|DPL\d{12}|DPZ\d{12})$/i },
-        { company: '德邦物流', channel: '零担/大件', regex: /^[1289]\d{7,9}$/ },
-        { company: '德邦快递', channel: '小件', regex: /^(?!DPK28|DPK35)DPK\d+$/i }
+        { company: '极兔', channel: '拼多多(实测)', regex: /^JT5\d{12}$/i },
+        { company: '极兔', channel: '菜鸟(实测)', regex: /^JT3\d{12}$/i },
+        { company: '极兔', channel: '京东(实测)', regex: /^JT4\d{12}$/i },
+        { company: '极兔', channel: '抖音(实测)', regex: /^JT2\d{12}$/i },
+        { company: '极兔', channel: '通用', regex: /^JT\d{13}$/i }
     ];
 
     /** 快递识别：返回 { matched, company, channel }（空值/无匹配均返回 matched:false） */
